@@ -40,6 +40,7 @@ class HelloAndApiDocsIT extends IntegrationTestBase {
                 .jsonPath("$.paths['/hello'].get").exists()
                 .jsonPath("$.paths['/api/products'].get").exists()
                 .jsonPath("$.paths['/api/products'].post").exists()
+                .jsonPath("$.paths['/api/products/paged'].get").exists()
                 .jsonPath("$.paths['/api/products/{id}'].get").exists()
                 .jsonPath("$.paths['/api/products/{id}'].put").exists()
                 .jsonPath("$.paths['/api/products/{id}'].delete").exists()

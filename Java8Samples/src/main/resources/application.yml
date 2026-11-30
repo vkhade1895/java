@@ -25,6 +25,22 @@ spring:
     # Off (the default is on): no lazy loading after the service method has returned.
     # The service turns entities into DTOs inside its transaction instead.
     open-in-view: false
+    properties:
+      hibernate:
+        # Load lazy fields for up to 20 objects in one query (where id in (...)), instead of
+        # one query each. Used for the tags of a page of products.
+        default_batch_fetch_size: 20
+
+  data:
+    web:
+      pageable:
+        # The biggest page a client may ask for (?size=...), so nobody can load everything
+        max-page-size: 50
+
+# Show the request id (set by RequestIdFilter) in every log line, after the log level
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-}]"
 
 # Swagger (springdoc): say that answers are JSON. Without it the spec says "*/*" (anything).
 springdoc:

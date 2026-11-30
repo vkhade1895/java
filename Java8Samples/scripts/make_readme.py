@@ -15,18 +15,18 @@ module = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.dirname(o
 src = os.path.join(module, "src", "main", "java")
 
 PACKAGES = [
-    ("oop", "Object-oriented basics: inheritance, overriding, abstract classes, overloading, immutable classes, generics"),
-    ("functional", "Java 8 interfaces: default and static methods, functional interfaces, lambdas, method references"),
-    ("modern", "Newer Java (10 to 21): var, switch expressions, text blocks, records, sealed interfaces, pattern matching, sequenced collections"),
+    ("oop", "Object-oriented basics: inheritance, overriding, abstract classes, overloading, immutable classes, generics, pass-by-value, initialization order, Comparable vs Comparator, custom annotations"),
+    ("functional", "Java 8 interfaces: default and static methods, functional interfaces, lambdas, method references, Optional done right"),
+    ("modern", "Newer Java (10 to 21): var, switch expressions, text blocks, records, sealed interfaces, pattern matching, sequenced collections, and dates with java.time (from Java 8)"),
     ("streams", "Stream API: reduce, groupingBy, flatMap, sorting maps, employee examples"),
     ("arrays", "Array problems (including the spiral matrix)"),
-    ("strings", "String problems"),
-    ("datastructures", "Stacks, queues, linked lists, trees, LRU caches, and changing a list while looping"),
+    ("strings", "String problems, and the String pool"),
+    ("datastructures", "Stacks, queues, linked lists, trees, LRU caches, HashMap internals and your own HashMap, and changing a list while looping"),
     ("numbers", "Number problems: reverse digits, rounding, prime, palindrome, Armstrong, factorial, Fibonacci"),
-    ("concurrency", "Threads: CompletableFuture, virtual threads, locks and deadlock, wait and notify, latches and barriers"),
-    ("exceptions", "try / catch / finally, try-with-resources and custom exceptions"),
-    ("design", "SOLID principles, and the Singleton and Builder patterns"),
-    ("springboot", "A small Spring Boot 4.2 app: a products REST API with JPA relationships, an H2 database saved in a file, validation, error handling, Swagger docs and the @Transactional traps"),
+    ("concurrency", "Threads: thread basics, thread pools and rejection, CompletableFuture, virtual threads, locks and deadlock, wait and notify, latches and barriers, counting with ConcurrentHashMap"),
+    ("exceptions", "try / catch / finally, try-with-resources, custom exceptions and exception chaining"),
+    ("design", "SOLID principles, design patterns (Singleton, Builder, Factory, Observer, Decorator, Template Method, Proxy) and low-level design (a rate limiter and a parking lot)"),
+    ("springboot", "A small Spring Boot 4.2 app: a products REST API with JPA relationships, an H2 database saved in a file, validation, error handling, Spring Security, a filter and an interceptor, paging, caching, AOP, Swagger docs and the @Transactional traps"),
     ("model", "Shared records used by the employee examples"),
 ]
 
@@ -110,6 +110,36 @@ out.append("- The data is saved in `~/h2/java-samples.mv.db` in your home folder
            "restart. Delete that file to start again.")
 out.append("- All the endpoints, with curl examples, are in "
            "[SpringBootQuestions.md](src/main/resources/SpringBootQuestions.md#the-example-app).\n")
+out.append("## Security (login)\n")
+out.append("The app uses Spring Security. Anyone can read the data. To change it, you log in with one of "
+           "two demo users:\n")
+out.append("| User | Password | Role | May do |")
+out.append("|---|---|---|---|")
+out.append("| (nobody) | | | Read: every `GET` under `/api`, plus `/hello`, Swagger and the H2 console |")
+out.append("| `user` | `user123` | USER | Also create and change products |")
+out.append("| `admin` | `admin123` | ADMIN | Everything, also create categories and delete products |")
+out.append("")
+out.append("- No login, or a wrong password: **401 Unauthorized**.")
+out.append("- Logged in, but not allowed: **403 Forbidden**.")
+out.append("- With curl, add `-u user:password`. In the Swagger UI, click **Authorize** and log in.")
+out.append("- The rules are in [SecurityConfig](src/main/java/springboot/config/SecurityConfig.java).\n")
+out.append("For example, create a category as admin:\n")
+out.append("```bash\ncurl -i -u admin:admin123 -X POST http://localhost:8080/api/categories "
+           "-H \"Content-Type: application/json\" -d '{\"name\":\"Toys\"}'\n```\n")
+out.append("## Filters and interceptors\n")
+out.append("Both run code around a request, at different places:\n")
+out.append("```\nrequest -> RequestIdFilter -> Spring Security -> DispatcherServlet -> ControllerLoggingInterceptor -> controller\n```\n")
+out.append("- **[RequestIdFilter](src/main/java/springboot/web/RequestIdFilter.java)** (a filter) runs for "
+           "every request, first. It gives the request an id, sends it back in the `X-Request-Id` header, "
+           "adds it to every log line, and logs how long the request took.")
+out.append("- **[ControllerLoggingInterceptor](src/main/java/springboot/web/ControllerLoggingInterceptor.java)** "
+           "(an interceptor) runs only for `/api/...` requests that get past the security filters. It "
+           "names the controller method in the `X-Handled-By` header, and logs how long the controller took.")
+out.append("- A request that a URL rule in SecurityConfig rejects (401 or 403) gets a request id, but never "
+           "reaches the interceptor. A 403 from `@PreAuthorize` (when `user` deletes a product) comes later, "
+           "from the service, so the interceptor has already run.\n")
+out.append("See both headers:\n")
+out.append("```bash\ncurl -i http://localhost:8080/api/products\n```\n")
 out.append("## Swagger (API docs)\n")
 out.append("With the app running, open http://localhost:8080/swagger-ui.html to read and try every endpoint. "
            "The spec is at http://localhost:8080/v3/api-docs. A copy is saved in [openapi.yaml](openapi.yaml), "
@@ -117,22 +147,31 @@ out.append("With the app running, open http://localhost:8080/swagger-ui.html to 
 out.append("## How to run the tests\n")
 out.append("Run these in the `Java8Samples` folder. In IntelliJ you can also open a test class "
            "(like `ProductApiIT` or `CucumberIT`) and click the green Run arrow.\n")
-out.append("1. The fast tests (unit and slice tests: the classes that end in `Test`):\n")
+out.append("1. The fast tests: the classes that end in `Test` (unit tests, slice tests and a few "
+           "`@SpringBootTest` tests with no web server):\n")
 out.append("```bash\nmvn test\n```\n")
 out.append("2. All the tests: the fast tests, the integration tests and the BDD tests:\n")
 out.append("```bash\nmvn verify\n```\n")
-out.append("3. Only the integration tests (`ProductApiIT`, `CategoryApiIT` and `HelloAndApiDocsIT`). "
+out.append("3. Only the integration tests (the classes in `src/test/java/springboot/it`). "
            "The fast tests run first:\n")
-out.append("```bash\nmvn verify -Dit.test='*Api*IT'\n```\n")
+out.append("```bash\nmvn verify -Dit.test='*IT,!CucumberIT'\n```\n")
 out.append("4. Only the BDD tests (the `.feature` files in `src/test/resources/features`). "
            "The fast tests run first:\n")
 out.append("```bash\nmvn verify -Dit.test=CucumberIT\n```\n")
-out.append("The BDD report is saved in `target/cucumber-report.html`: open it in a browser.\n")
-out.append("- **Unit and slice tests** check one class, or one layer, with mocks or an in-memory database.")
+out.append("- **Fast tests** check one class, or one layer, with mocks or an in-memory database. "
+           "A few (`@SpringBootTest`) start the whole app, but no web server.")
 out.append("- **Integration tests** start the real app with an in-memory database and send real HTTP "
            "requests to every endpoint, for every success and error answer.")
 out.append("- **BDD tests** check the same things, written as plain-English examples "
            "(Given / When / Then) that anyone can read.\n")
+out.append("### Where the reports are\n")
+out.append("Every run saves its reports in `target`, Maven's build folder. Git ignores this folder, "
+           "and `mvn clean` deletes it.\n")
+out.append("- `target/cucumber-reports/cucumber.html`: the BDD report. Open it in a browser.")
+out.append("- `target/cucumber-reports/cucumber.json`: the same BDD results as data, for CI tools "
+           "(like Jenkins) that draw their own report pages.")
+out.append("- `target/surefire-reports`: the results of the fast tests (`mvn test`).")
+out.append("- `target/failsafe-reports`: the results of the integration and BDD tests (`mvn verify`).\n")
 out.append("## Packages\n")
 out.append("| Package | What's inside |")
 out.append("|---|---|")
@@ -153,5 +192,25 @@ for name, desc in PACKAGES:
         total += 1
     out.append("")
 
+# The test classes, in one table. They have the same header comment as the other classes.
+test_src = os.path.join(module, "src", "test", "java")
+tests = 0
+out.append("## Test classes\n")
+out.append("The tests are in `src/test/java`. Classes that end in `Test` are fast tests (`mvn test`); "
+           "classes that end in `IT` are integration and BDD tests (`mvn verify`). The BDD scenarios are "
+           "the `.feature` files in `src/test/resources/features`.\n")
+out.append("| Class | What it shows | Keywords | First written |")
+out.append("|---|---|---|---|")
+for folder, _, files in sorted(os.walk(test_src)):
+    for f in sorted(files):
+        if not f.endswith(".java"):
+            continue
+        rel = os.path.relpath(os.path.join(folder, f), test_src)
+        summary, keywords, dates, _ = header(os.path.join(test_src, rel))
+        cls = rel[:-5].replace(os.sep, ".")       # springboot/it/ProductApiIT -> springboot.it.ProductApiIT
+        out.append(f"| [{cls}](src/test/java/{rel}) | {summary} | {keywords} | {dates} |")
+        tests += 1
+out.append("")
+
 open(os.path.join(module, "README.md"), "w", encoding="utf-8").write("\n".join(out))
-print(f"README.md written with {total} classes")
+print(f"README.md written with {total} classes and {tests} test classes")

@@ -34,8 +34,9 @@ public class CategoryService {
     @Transactional
     public CategoryResponse create(CategoryRequest request) {
         String name = request.name().strip();
-        // Check first, for a clear 409 answer. The UNIQUE column is still the real guard:
-        // two requests at the same moment could both pass this check.
+        // Check first, for a clear 409 answer. Two requests at the same moment could both pass
+        // this check; then the UNIQUE column still stops the second one, but only for the exact
+        // same name: it is case-sensitive, so "Books" and "books" could both be saved.
         if (categoryRepository.existsByNameIgnoreCase(name)) {
             throw new DuplicateResourceException("Category '" + name + "' already exists");
         }

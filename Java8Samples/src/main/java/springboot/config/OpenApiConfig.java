@@ -1,7 +1,9 @@
 package springboot.config;
 
 import io.swagger.v3.oas.annotations.OpenAPIDefinition;
+import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
 import io.swagger.v3.oas.annotations.info.Info;
+import io.swagger.v3.oas.annotations.security.SecurityScheme;
 import io.swagger.v3.oas.annotations.servers.Server;
 import org.springframework.context.annotation.Configuration;
 
@@ -9,7 +11,8 @@ import org.springframework.context.annotation.Configuration;
  * The title and description of the API in the Swagger (OpenAPI) spec. springdoc builds the
  * rest of the spec by reading the controllers.
  *
- * <p>Keywords: OpenAPI, Swagger, springdoc, @OpenAPIDefinition, @Info, API documentation.
+ * <p>Keywords: OpenAPI, Swagger, springdoc, @OpenAPIDefinition, @Info, @SecurityScheme,
+ * API documentation.
  *
  * <p>First written: 2026-11-30.
  */
@@ -17,7 +20,11 @@ import org.springframework.context.annotation.Configuration;
 //   http://localhost:8080/swagger-ui.html   the Swagger UI: read and try every endpoint
 //   http://localhost:8080/v3/api-docs       the spec as JSON (add .yaml for YAML)
 // OpenAPI is the name of the standard; Swagger is the older name and the tools around it.
+// @SecurityScheme: the API uses HTTP Basic. Swagger UI then shows an "Authorize" button:
+// log in there (admin / admin123) to try the endpoints that change data. The endpoints that
+// need a login say so with @SecurityRequirement(name = "basicAuth").
 @Configuration
+@SecurityScheme(name = "basicAuth", type = SecuritySchemeType.HTTP, scheme = "basic")
 @OpenAPIDefinition(
         info = @Info(
                 title = "Java Samples API",

@@ -3,6 +3,7 @@ package springboot.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import springboot.config.AppProperties;
@@ -12,7 +13,7 @@ import springboot.config.AppProperties;
  * configuration. It reads one setting with @Value and the others with @ConfigurationProperties.
  *
  * <p>Keywords: @RestController, @GetMapping, @Value, @ConfigurationProperties, constructor
- * injection, profiles.
+ * injection, profiles, produces.
  *
  * <p>First written: 2026-11-25.
  */
@@ -37,8 +38,10 @@ public class HelloController {
 
     // @RestController = @Controller + @ResponseBody: what the method returns is sent back as
     // the response body (here, plain text). It is not the name of a web page.
+    // produces = text/plain says so in the Swagger spec too. Without it, the spec would say
+    // JSON, the default set in application.yml (springdoc.default-produces-media-type).
     @Operation(summary = "A welcome message from the configuration")
-    @GetMapping("/hello")
+    @GetMapping(value = "/hello", produces = MediaType.TEXT_PLAIN_VALUE)
     public String hello() {
         // The dev profile (application-dev.yml) changes the message, so you can see which
         // profile is active

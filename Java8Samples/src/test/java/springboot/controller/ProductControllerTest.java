@@ -17,9 +17,13 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import springboot.config.SecurityConfig;
 import springboot.dto.ProductRequest;
 import springboot.dto.ProductResponse;
 import springboot.entity.ProductStatus;
@@ -30,7 +34,8 @@ import springboot.service.ProductService;
  * A web-layer test of ProductController: it checks the URLs, JSON, status codes and error
  * answers, with a mock service and no server or database.
  *
- * <p>Keywords: @WebMvcTest, MockMvc, @MockitoBean, jsonPath, status codes, slice test.
+ * <p>Keywords: @WebMvcTest, MockMvc, @MockitoBean, jsonPath, status codes, slice test, login
+ * with @WithMockUser and @WithAnonymousUser, @Import.
  *
  * <p>First written: 2026-11-26.
  */
@@ -39,7 +44,12 @@ import springboot.service.ProductService;
 // database. MockMvc sends fake HTTP requests without starting Tomcat.
 // @MockitoBean puts a Mockito mock into Spring in place of the real ProductService.
 // (It replaces @MockBean, which Spring Boot 4 removed.)
+// @Import(SecurityConfig.class): a slice test doesn't load our @Configuration classes, so
+// without it Spring Boot's default security would lock every URL.
+// @WithMockUser: every test runs as a logged-in ADMIN, with no password needed.
 @WebMvcTest(ProductController.class)
+@Import(SecurityConfig.class)
+@WithMockUser(roles = "ADMIN")
 class ProductControllerTest {
 
     @Autowired   // in tests, field injection is fine: JUnit creates the test class, not you
@@ -99,6 +109,15 @@ class ProductControllerTest {
                 .andExpect(jsonPath("$.errors.price").value("must be greater than 0"))
                 .andExpect(jsonPath("$.errors.stock").exists())
                 .andExpect(jsonPath("$.errors.categoryId").exists());
+    }
+
+    @Test
+    @WithAnonymousUser   // this one test runs with no login
+    void createWithoutLoginReturns401() throws Exception {
+        mockMvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

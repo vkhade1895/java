@@ -14,6 +14,7 @@ Short answers to common Spring Boot interview questions. Most answers point to t
 - [Part 9: Actuator and calling other services](#part-9-actuator-and-calling-other-services)
 - [Part 10: What changed in Spring Boot 4](#part-10-what-changed-in-spring-boot-4)
 - [Part 11: Integration tests, BDD and Swagger](#part-11-integration-tests-bdd-and-swagger)
+- [Part 12: Paging, caching, AOP, background jobs and test doubles](#part-12-paging-caching-aop-background-jobs-and-test-doubles)
 
 ---
 
@@ -25,12 +26,14 @@ A small products REST API with an H2 database. The code is split into layers, th
 |---|---|
 | `springboot` | [JavaSamplesApplication](../java/springboot/JavaSamplesApplication.java): the main class |
 | `controller` | [ProductController](../java/springboot/controller/ProductController.java), [CategoryController](../java/springboot/controller/CategoryController.java), [HelloController](../java/springboot/controller/HelloController.java): HTTP only |
-| `service` | [ProductService](../java/springboot/service/ProductService.java), [CategoryService](../java/springboot/service/CategoryService.java): business logic and transactions. [TransactionTrapsService](../java/springboot/service/TransactionTrapsService.java): the `@Transactional` traps |
+| `service` | [ProductService](../java/springboot/service/ProductService.java), [CategoryService](../java/springboot/service/CategoryService.java): business logic and transactions. [TransactionTrapsService](../java/springboot/service/TransactionTrapsService.java) and [InnerTransactionService](../java/springboot/service/InnerTransactionService.java): the `@Transactional` traps |
 | `repository` | [ProductRepository](../java/springboot/repository/ProductRepository.java), [CategoryRepository](../java/springboot/repository/CategoryRepository.java), [TagRepository](../java/springboot/repository/TagRepository.java): database access |
 | `entity` | [Product](../java/springboot/entity/Product.java), [Category](../java/springboot/entity/Category.java), [ProductDetails](../java/springboot/entity/ProductDetails.java), [Tag](../java/springboot/entity/Tag.java), [ProductStatus](../java/springboot/entity/ProductStatus.java): the tables |
 | `dto` | The JSON the API receives and sends, as records |
 | `exception` | [GlobalExceptionHandler](../java/springboot/exception/GlobalExceptionHandler.java) and two custom exceptions |
-| `config` | [AppProperties](../java/springboot/config/AppProperties.java) (settings) and [SampleDataConfig](../java/springboot/config/SampleDataConfig.java) (sample data) |
+| `config` | [AppProperties](../java/springboot/config/AppProperties.java) (settings), [SampleDataConfig](../java/springboot/config/SampleDataConfig.java) (sample data), [SecurityConfig](../java/springboot/config/SecurityConfig.java) (login and roles), [WebConfig](../java/springboot/config/WebConfig.java) (adds the interceptor), [CacheConfig](../java/springboot/config/CacheConfig.java) (turns on caching) and [OpenApiConfig](../java/springboot/config/OpenApiConfig.java) (Swagger) |
+| `web` | [RequestIdFilter](../java/springboot/web/RequestIdFilter.java) (a filter) and [ControllerLoggingInterceptor](../java/springboot/web/ControllerLoggingInterceptor.java) (an interceptor) |
+| `aop` | [LogExecutionTime](../java/springboot/aop/LogExecutionTime.java) and [LogExecutionTimeAspect](../java/springboot/aop/LogExecutionTimeAspect.java): log how long a method takes |
 
 A request goes: controller → service → repository → database. Each layer only calls the one below it.
 
@@ -66,6 +69,7 @@ mvn spring-boot:run
 |---|---|
 | `GET /hello` | A welcome message from the configuration |
 | `GET /api/products` | 200: all products. Add `?name=lap` to search by name |
+| `GET /api/products/paged?page=0&size=5&sort=price,desc` | 200: one page of products, sorted. 400 for an unknown sort field |
 | `GET /api/products/1` | 200, or 404 if there is no product 1 |
 | `POST /api/products` | 201 with a `Location` header, 400 if the body is invalid, 404 if the category doesn't exist |
 | `PUT /api/products/1` | 200: replaces the whole product |
@@ -77,22 +81,24 @@ mvn spring-boot:run
 | `GET /swagger-ui.html` | The Swagger UI |
 | `GET /v3/api-docs` | The OpenAPI spec as JSON (`/v3/api-docs.yaml` for YAML) |
 
-Try them with curl:
+Reading is open to anyone. Changing data needs a login: `admin` / `admin123` may do everything, and `user` / `user123` may not create categories or delete products (see [Part 8](#part-8-security-basics)).
+
+Try them with curl (`-u` sends the login):
 
 ```bash
 curl -i http://localhost:8080/api/products
 ```
 
 ```bash
-curl -i -X POST http://localhost:8080/api/products -H "Content-Type: application/json" -d '{"name":"Desk Lamp","price":24.99,"stock":7,"categoryId":1,"tags":["home"]}'
+curl -i -u admin:admin123 -X POST http://localhost:8080/api/products -H "Content-Type: application/json" -d '{"name":"Desk Lamp","price":24.99,"stock":7,"categoryId":1,"tags":["home"]}'
 ```
 
 ```bash
-curl -i -X PATCH http://localhost:8080/api/products/1/price -H "Content-Type: application/json" -d '{"price":899.00}'
+curl -i -u admin:admin123 -X PATCH http://localhost:8080/api/products/1/price -H "Content-Type: application/json" -d '{"price":899.00}'
 ```
 
 ```bash
-curl -i -X DELETE http://localhost:8080/api/products/1
+curl -i -u admin:admin123 -X DELETE http://localhost:8080/api/products/1
 ```
 
 ---
@@ -112,6 +118,9 @@ curl -i -X DELETE http://localhost:8080/api/products/1
 | `@Scope` | `singleton` (default), `prototype`, `request`, `session` | Q6 |
 | `@Lazy` | Create the bean only when it is first used | Q7 |
 | `@PostConstruct`, `@PreDestroy` | Run a method after the bean is ready, or before it is destroyed | Q5 |
+| `@EnableCaching` + `@Cacheable`, `@CacheEvict` | Keep a method's answer in a cache, and remove it when the data changes | CacheConfig, ProductService |
+| `@Aspect` + `@Around` | Code that runs around many methods (AOP) | LogExecutionTimeAspect |
+| `@EnableAsync` + `@Async`, `@EnableScheduling` + `@Scheduled` | Run a method on another thread, or on a timer | Q52 |
 | `@Profile` | The bean exists only when that profile is active | SampleDataConfig |
 | `@Value` | Inject one setting: `@Value("${spring.application.name}")` | HelloController |
 | `@ConfigurationProperties` | Bind a group of settings to a typed class | AppProperties |
@@ -127,10 +136,13 @@ curl -i -X DELETE http://localhost:8080/api/products/1
 | `@GetMapping`, `@PostMapping`, `@PutMapping`, `@PatchMapping`, `@DeleteMapping` | Map one HTTP method and path to a Java method | ProductController |
 | `@PathVariable` | Reads `{id}` from the path | ProductController |
 | `@RequestParam` | Reads `?name=...` from the URL | ProductController |
+| `@PageableDefault` | The page size and sort to use when the URL doesn't say | ProductController.getPage |
+| `@ParameterObject` | Shows page, size and sort as separate parameters in Swagger | ProductController.getPage |
 | `@RequestBody` | Turns the JSON body into an object | ProductController |
 | `@ResponseStatus` | The status code when the method returns normally | ProductController.delete |
 | `@RestControllerAdvice` + `@ExceptionHandler` | One place that turns exceptions into error answers | GlobalExceptionHandler |
 | `@Valid` | Check the object's validation rules before the method runs | ProductController |
+| `@Order` | The order of filters (lowest number first) | RequestIdFilter |
 
 **Validation (Jakarta Bean Validation)**
 
@@ -173,6 +185,15 @@ curl -i -X DELETE http://localhost:8080/api/products/1
 | `@Modifying` | Needed for an UPDATE or DELETE `@Query` | Q30 |
 | `@Transactional` | Run the method in a transaction | ProductService, TransactionTrapsService |
 
+**Security**
+
+| Annotation | What it does | Where to see it |
+|---|---|---|
+| `@EnableMethodSecurity` | Turns on rules on methods, like `@PreAuthorize` | SecurityConfig |
+| `@PreAuthorize("hasRole('ADMIN')")` | Only run the method if the rule is true | ProductService.delete |
+| `@WithMockUser`, `@WithAnonymousUser` | Run a test as a logged-in user, or with no login | ProductControllerTest |
+| `@SecurityScheme`, `@SecurityRequirement` | Tell Swagger how to log in, and which endpoints need it | OpenApiConfig, ProductController |
+
 **Testing**
 
 | Annotation | What it does | Where to see it |
@@ -185,6 +206,7 @@ curl -i -X DELETE http://localhost:8080/api/products/1
 | `@SpringBootTest` | Start the whole app | TransactionTrapsTest |
 | `@AutoConfigureTestDatabase` | Use an in-memory database in place of the real one | TransactionTrapsTest |
 | `@ActiveProfiles` | Choose the profiles for the test | TransactionTrapsTest |
+| `@ExtendWith(OutputCaptureExtension.class)` | Read what was logged during a test | LogExecutionTimeAspectTest |
 | `@SpringBootTest(webEnvironment = RANDOM_PORT)` + `@LocalServerPort` | Start the real server on a free port, and get that port | IntegrationTestBase |
 | `@CucumberContextConfiguration` | Tells Cucumber how to start Spring | CucumberSpringConfiguration |
 | `@Given`, `@When`, `@Then`, `@Before` | Cucumber step definitions, and a hook that runs before each scenario | ApiSteps |
@@ -344,6 +366,8 @@ Files outside the jar win over files inside it, so you can change settings witho
 - **Filter** (`jakarta.servlet.Filter`, or Spring's `OncePerRequestFilter`): runs before `DispatcherServlet`, for every request, even ones that don't reach a controller. Use it for security, CORS, request ids and logging.
 - **Interceptor** (`HandlerInterceptor`): runs inside Spring MVC, before and after the controller method, and knows which method was chosen. Use it for checks that depend on the controller.
 - **AOP aspect:** wraps method calls on any bean, not only web requests.
+- **In this app:** [RequestIdFilter](../java/springboot/web/RequestIdFilter.java) gives every request an id (the `X-Request-Id` header, and in every log line). [ControllerLoggingInterceptor](../java/springboot/web/ControllerLoggingInterceptor.java) names the controller method in the `X-Handled-By` header, only for `/api/**`. A request that a URL rule in `SecurityConfig` rejects gets the id, but never reaches the interceptor. A 403 from `@PreAuthorize` comes later, from the service, so the interceptor has already run. See [FilterAndInterceptorIT](../../test/java/springboot/it/FilterAndInterceptorIT.java).
+- **The order:** request → filters (RequestIdFilter, then Spring Security) → `DispatcherServlet` → interceptor `preHandle` → controller → `postHandle` → `afterCompletion`.
 
 ### 15. `@Controller` vs `@RestController`, and `@PathVariable` vs `@RequestParam` vs `@RequestBody`?
 
@@ -364,8 +388,8 @@ Files outside the jar win over files inside it, so you can change settings witho
 | 201 Created | Something new was created; add a `Location` header with its URL | POST |
 | 204 No Content | Success, and there is nothing to send back | DELETE |
 | 400 Bad Request | Broken validation rules, bad JSON, a wrong type in the URL | GlobalExceptionHandler |
-| 401 Unauthorized | Not logged in (no valid token) | (no security yet) |
-| 403 Forbidden | Logged in, but not allowed | (no security yet) |
+| 401 Unauthorized | Not logged in, or a wrong password | SecurityConfig |
+| 403 Forbidden | Logged in, but not allowed | SecurityConfig, `@PreAuthorize` |
 | 404 Not Found | The item doesn't exist | ResourceNotFoundException |
 | 405 Method Not Allowed | Wrong HTTP method for this URL | Spring does it |
 | 409 Conflict | Clashes with saved data: a duplicate name, or an `@Version` conflict | DuplicateResourceException |
@@ -446,7 +470,7 @@ The relationships are tested in [ProductRepositoryTest](../../test/java/springbo
 - In a two-way relationship, both classes have a field, but there is only one foreign key. The **owning side** is the field that controls it: `Product.category` (it has the `@JoinColumn`). Only changes to the owning side are saved.
 - The other side says **`mappedBy = "category"`**: "I'm a mirror of Product.category". Adding a product to `Category.products` alone saves nothing.
 - In a one-to-many, the "many" side (`@ManyToOne`) is always the owner.
-- **Helper methods** like `Category.addProduct` and `Product.addTag` change both sides together, so the objects in memory match the database.
+- **Helper methods** like `Category.addProduct` and `Product.addTag` change both sides together, so the objects in memory match the database. They have a cost: adding to or removing from a lazy list or set can load the whole list from the database, so `ProductService` moves a product only when its category really changes, and `Product.replaceTags` changes only the tags that differ.
 
 ### 24. Lazy vs eager loading?
 
@@ -523,7 +547,7 @@ int discontinueEmptyProducts();
 
 ### 33. How does `@Transactional` work, and what are the traps?
 
-**Answer:** Spring wraps the bean in a **proxy**. When another bean calls a method, the proxy starts a transaction, calls the real method, and then commits, or rolls back if an unchecked exception came out. The first four cases are shown in [TransactionTrapsService](../java/springboot/service/TransactionTrapsService.java) and proven in [TransactionTrapsTest](../../test/java/springboot/service/TransactionTrapsTest.java):
+**Answer:** Spring wraps the bean in a **proxy**. When another bean calls a method, the proxy starts a transaction, calls the real method, and then commits, or rolls back if an unchecked exception came out. Every case except the last is shown in [TransactionTrapsService](../java/springboot/service/TransactionTrapsService.java) and proven in [TransactionTrapsTest](../../test/java/springboot/service/TransactionTrapsTest.java):
 
 | Case | Result |
 |---|---|
@@ -531,6 +555,8 @@ int discontinueEmptyProducts();
 | A checked exception (`IOException`) | **Committed** (fix: `rollbackFor = Exception.class`) |
 | The exception is caught inside the method | **Committed** (fix: rethrow it) |
 | A call from the same class (`this.method()`) | **No transaction** (fix: call it through another bean) |
+| An inner `REQUIRES_NEW` method saves, then the outer method fails | The inner save is **kept**; the outer one is rolled back |
+| An inner `REQUIRED` method throws, and the outer method catches it | **Nothing is saved**: the transaction is rollback-only, so Spring throws `UnexpectedRollbackException` |
 | A `private` method | **No transaction** (a proxy can't override it; not in the code) |
 
 More: [Questions.md](Questions.md) #14.
@@ -542,7 +568,7 @@ More: [Questions.md](Questions.md) #14.
 ### 35. What are propagation and isolation?
 
 **Answer:**
-- **Propagation:** what happens when a transactional method calls another one. `REQUIRED` (the default) joins the current transaction. `REQUIRES_NEW` pauses it and starts a separate one that commits on its own, for example for an audit log.
+- **Propagation:** what happens when a transactional method calls another one. `REQUIRED` (the default) joins the current transaction. `REQUIRES_NEW` pauses it and starts a separate one that commits on its own, for example for an audit log. It needs a second database connection, so heavy use can empty the connection pool. See [InnerTransactionService](../java/springboot/service/InnerTransactionService.java).
 - **Isolation:** how much one transaction sees of others that are still running (`READ_COMMITTED`, `REPEATABLE_READ`, ...). More: [Questions.md](Questions.md) #9.
 
 ---
@@ -560,7 +586,7 @@ More: [Questions.md](Questions.md) #14.
 | JPA slice | `@DataJpaTest` | Entities, repositories, in-memory database | [ProductRepositoryTest](../../test/java/springboot/repository/ProductRepositoryTest.java) |
 | Full | `@SpringBootTest` | The whole app | [TransactionTrapsTest](../../test/java/springboot/service/TransactionTrapsTest.java) |
 | Integration | `@SpringBootTest(webEnvironment = RANDOM_PORT)` | The whole app on a real port, called over HTTP | [ProductApiIT](../../test/java/springboot/it/ProductApiIT.java) |
-| BDD | Cucumber, with `.feature` files | The whole app on a real port, called over HTTP | [products.feature](../../test/resources/features/products.feature) |
+| BDD | Cucumber, with `.feature` files | The whole app on a real port, called over HTTP | [products.feature](../../test/resources/features/products.feature), [categories.feature](../../test/resources/features/categories.feature), [security.feature](../../test/resources/features/security.feature) and [app.feature](../../test/resources/features/app.feature) |
 
 A slice test starts only part of the app, so it is faster than `@SpringBootTest` and fails for clearer reasons.
 
@@ -581,7 +607,13 @@ A slice test starts only part of the app, so it is faster than `@SpringBootTest`
 
 ## Part 8: Security basics
 
-The app has no security yet. These are the answers to know.
+The app uses Spring Security with HTTP Basic and two demo users: `admin` / `admin123` (role ADMIN) and `user` / `user123` (role USER). See [SecurityConfig](../java/springboot/config/SecurityConfig.java), and the tests in [SecurityIT](../../test/java/springboot/it/SecurityIT.java) and [security.feature](../../test/resources/features/security.feature).
+
+| Who | May do |
+|---|---|
+| Anyone, no login | Read: every GET under `/api`, plus `/hello`, Swagger and the H2 console |
+| `user` (USER) | Also create and change products |
+| `admin` (ADMIN) | Everything, also create categories and delete products |
 
 ### 39. Authentication vs authorization, and 401 vs 403?
 
@@ -613,6 +645,7 @@ The app has no security yet. These are the answers to know.
 - You configure it with a `SecurityFilterChain` bean: which URLs are open and which need which role. Spring Security 7 accepts only the lambda style (`http.authorizeHttpRequests(auth -> ...)`).
 - The logged-in user is kept in the `SecurityContextHolder` (a `ThreadLocal`). Method rules: `@PreAuthorize("hasRole('ADMIN')")`.
 - Passwords are stored as hashes made with BCrypt or Argon2, never as plain text.
+- **In this app:** two kinds of rule. A **URL rule** in `SecurityConfig` (POST `/api/categories` needs ADMIN) is checked by a filter, before Spring MVC. A **method rule** (`@PreAuthorize` on `ProductService.delete`) is checked by a proxy around the service, like `@Transactional`. Errors from the filters never reach `@RestControllerAdvice`, so SecurityConfig writes its own 401 and 403 answers. Sessions are STATELESS: the client sends its login with every request. CSRF is off because every change is a JSON POST, PUT, PATCH or DELETE, which a form on another site can't send. (Sending the login in a header is not the reason: after its login pop-up, a browser sends HTTP Basic by itself, just like a cookie.)
 
 ---
 
@@ -661,7 +694,7 @@ The app has no security yet. These are the answers to know.
 **Answer:**
 - **Unit test:** checks one class on its own, with mocks for everything it uses. Very fast. See [ProductServiceTest](../../test/java/springboot/service/ProductServiceTest.java).
 - **Integration test (IT):** checks that the parts work together for real: HTTP → controller → service → repository → database, and back as JSON. Slower, but it finds the bugs between the parts: wrong URLs, JSON names, status codes, queries. See [ProductApiIT](../../test/java/springboot/it/ProductApiIT.java), which checks every endpoint and every error answer.
-- **BDD test:** a test written as an example in plain English, with Given / When / Then, so testers and business people can read it and agree on it. Cucumber runs it. See [products.feature](../../test/resources/features/products.feature).
+- **BDD test:** a test written as an example in plain English, with Given / When / Then, so testers and business people can read it and agree on it. Cucumber runs it. See [products.feature](../../test/resources/features/products.feature), [categories.feature](../../test/resources/features/categories.feature), [security.feature](../../test/resources/features/security.feature) and [app.feature](../../test/resources/features/app.feature).
 - By convention, integration test classes end in `IT`. The Maven Failsafe plugin runs them in `mvn verify`; the Surefire plugin runs the classes that end in `Test` in `mvn test`.
 
 ### 47. How does Cucumber work?
@@ -679,4 +712,53 @@ The app has no security yet. These are the answers to know.
 - **Code first** (this app): springdoc reads the controllers and writes the spec at startup. `@Tag`, `@Operation` and `@ApiResponse` add descriptions. **Spec first:** you write the spec, then generate the code from it.
 - **Why:** other teams can read the API, try it in the Swagger UI, and generate a client from the spec. The spec is saved in [openapi.yaml](../../../openapi.yaml).
 - Turn the Swagger UI off in production if the API is private: `springdoc.swagger-ui.enabled=false`.
+
+---
+
+## Part 12: Paging, caching, AOP, background jobs and test doubles
+
+### 49. How do you page and sort a list in Spring Data?
+
+**Answer:**
+- The controller takes a `Pageable`, and Spring fills it from `?page=0&size=5&sort=price,desc` (pages start at 0). `@PageableDefault` sets the values when the URL leaves them out. In code: `PageRequest.of(0, 5, Sort.by("name"))`.
+- The repository method takes the `Pageable` and returns a `Page`. Spring Data adds the limit and offset, and runs a second query that counts all the rows (for `totalElements` and `totalPages`).
+- **Page vs Slice:** a `Page` knows the total, so it needs the count query. A `Slice` only knows whether there is a next page (it reads one extra row), so it is cheaper for "load more" lists.
+- **Return a `PagedModel`, not the `Page` itself:** its JSON shape is stable (`content` plus `page`), and Spring Data warns when you send a `Page` as JSON.
+- **Traps:** paging with a `join fetch` of a collection makes Hibernate load every row and page in memory (warning HHH90003004), so fetch only single-value fields and batch-load the collections. Limit the biggest page size (`spring.data.web.pageable.max-page-size`). A large `OFFSET` is slow; keyset paging is faster ([Databases.md](Databases.md), Part 3 #4).
+- See the code: `GET /api/products/paged` in [ProductController](../java/springboot/controller/ProductController.java) and `findAll(Pageable)` in [ProductRepository](../java/springboot/repository/ProductRepository.java).
+
+### 50. How does caching work in Spring Boot?
+
+**Answer:**
+- `@EnableCaching` turns it on ([CacheConfig](../java/springboot/config/CacheConfig.java)). `@Cacheable(cacheNames = "products", key = "#id")` runs the method once per id and keeps the answer; the next calls return the kept answer without running the method.
+- `@CacheEvict` removes an entry when the data changes (update, delete). `@CachePut` always runs the method and puts the new answer in the cache.
+- It works through a proxy, like `@Transactional`: calls from the same class skip the cache.
+- With no cache library, Spring Boot keeps a simple map in memory: no size limit and no expiry. Use Caffeine for limits and expiry in one server, or Redis to share one cache between many servers ([Questions.md](Questions.md) #8).
+- Cache DTOs, not entities. Writes that skip the service (like SQL run straight on the database) also skip `@CacheEvict`, and the cache keeps old data.
+- See the code: `findById`, `update`, `updatePrice` and `delete` in [ProductService](../java/springboot/service/ProductService.java), and [ProductCacheTest](../../test/java/springboot/service/ProductCacheTest.java).
+
+### 51. What is AOP, and how does Spring use it?
+
+**Answer:**
+- AOP (aspect-oriented programming) puts code that many methods need (logging, timing, security, transactions) in one place, instead of copying it into every method.
+- **Aspect:** the class with that code. **Advice:** the method that runs: `@Before`, `@After`, `@AfterReturning`, `@AfterThrowing` or `@Around` (before and after). **Pointcut:** which methods it applies to, like `@annotation(springboot.aop.LogExecutionTime)` or `execution(* springboot.service.*.*(..))`. **Join point:** one call of one of those methods.
+- Spring AOP wraps the bean in a proxy at run time: a JDK dynamic proxy for an interface, or a CGLIB subclass (Spring Boot's default). So it has the same traps as `@Transactional`: calls from the same class, and private or final methods, are not advised. Full AspectJ instead changes the compiled classes and has no such limits.
+- `@Transactional`, `@Cacheable`, `@Async` and `@PreAuthorize` are all built on this.
+- See the code: [LogExecutionTime](../java/springboot/aop/LogExecutionTime.java), [LogExecutionTimeAspect](../java/springboot/aop/LogExecutionTimeAspect.java) and [LogExecutionTimeAspectTest](../../test/java/springboot/aop/LogExecutionTimeAspectTest.java).
+
+### 52. How do `@Async` and `@Scheduled` work?
+
+**Answer:**
+- **`@Async`:** turn it on with `@EnableAsync`, then call a public `@Async` method of another bean. It runs on another thread, and the caller doesn't wait. It returns `void` or a `CompletableFuture`. Spring Boot gives it a thread pool (`spring.task.execution.pool.*`), or virtual threads with `spring.threads.virtual.enabled=true`.
+- **`@Async` traps:** a call from the same class runs on the same thread (no proxy). An exception from a `void` method can't reach the caller: it only goes to the `AsyncUncaughtExceptionHandler`, which logs it.
+- **`@Scheduled`:** turn it on with `@EnableScheduling`. `fixedRate = 5000` starts every 5 seconds; `fixedDelay = 5000` waits 5 seconds after the last run ends; `cron = "0 0 2 * * *"` runs at 2 am every day (six fields: second, minute, hour, day, month, day of week).
+- **`@Scheduled` traps:** by default all jobs share one thread, so a slow job delays the others (`spring.task.scheduling.pool.size`). With two copies of the app, the job runs twice: use a lock like ShedLock, or a Kubernetes CronJob.
+
+### 53. Mock vs stub vs spy, `ArgumentCaptor`, and Testcontainers vs H2?
+
+**Answer:**
+- **Stub:** a fake that returns fixed answers (`when(repo.findById(1L)).thenReturn(...)`). **Mock:** a fake whose calls you can also check (`verify(repo).save(any())`, `never()`). In Mockito, a `@Mock` does both. **Spy:** a real object where you replace only some methods (`spy(realObject)`, then `doReturn(x).when(spy).method()`).
+- **`ArgumentCaptor`:** catches the value passed to a mock, so you can check its fields: `ArgumentCaptor<Product> captor = ArgumentCaptor.forClass(Product.class); verify(repo).save(captor.capture()); assertThat(captor.getValue().getName()).isEqualTo("Pen");`
+- **H2 vs the real database:** H2 is fast and needs nothing, but it isn't PostgreSQL or MySQL: SQL details, types and locking differ, so some bugs only show up in production. **Testcontainers** starts the real database in Docker for the tests, and Spring Boot connects to it with `@ServiceConnection`. It needs Docker, so this project uses H2.
+- See the mocks in [ProductServiceTest](../../test/java/springboot/service/ProductServiceTest.java).
 

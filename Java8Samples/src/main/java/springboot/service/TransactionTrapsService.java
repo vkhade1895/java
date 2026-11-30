@@ -14,7 +14,8 @@ import springboot.repository.CategoryRepository;
  * API doesn't use this class.
  *
  * <p>Keywords: @Transactional, rollback, checked vs unchecked exception, rollbackFor, caught
- * exception, self-invocation, Spring proxy.
+ * exception, self-invocation, Spring proxy, REQUIRES_NEW, rollback-only,
+ * UnexpectedRollbackException.
  *
  * <p>First written: 2026-11-26.
  */
@@ -28,9 +29,12 @@ public class TransactionTrapsService {
     private static final Logger log = LoggerFactory.getLogger(TransactionTrapsService.class);
 
     private final CategoryRepository categoryRepository;
+    private final InnerTransactionService innerTransactionService;
 
-    public TransactionTrapsService(CategoryRepository categoryRepository) {
+    public TransactionTrapsService(CategoryRepository categoryRepository,
+                                   InnerTransactionService innerTransactionService) {
         this.categoryRepository = categoryRepository;
+        this.innerTransactionService = innerTransactionService;
     }
 
     // 1. Works as expected: an unchecked exception (RuntimeException) rolls everything back.
@@ -72,6 +76,29 @@ public class TransactionTrapsService {
     // Fix: put the @Transactional method in another bean and call that bean.
     public void callFromSameClass(String name) {
         saveThenThrowUnchecked(name);
+    }
+
+    // 5. REQUIRES_NEW: the inner save runs in its own transaction and is committed at once. So
+    // it stays, even though this outer transaction then fails and rolls back its own save.
+    @Transactional
+    public void outerFailsAfterAnInnerNewTransaction(String outerName, String innerName) {
+        categoryRepository.save(new Category(outerName));
+        innerTransactionService.saveInNewTransaction(innerName);
+        throw new IllegalStateException("The outer step failed");
+    }
+
+    // 6. Trap "rollback-only": the inner method joins THIS transaction (REQUIRED) and throws, so
+    // Spring marks the whole transaction as rollback-only. Catching the exception here doesn't
+    // help: at the end Spring rolls everything back and throws UnexpectedRollbackException.
+    // Fix: let the exception go up, or use REQUIRES_NEW for the inner step if it may fail alone.
+    @Transactional
+    public void catchAnErrorFromAJoinedTransaction(String outerName, String innerName) {
+        categoryRepository.save(new Category(outerName));
+        try {
+            innerTransactionService.saveThenThrow(innerName);
+        } catch (IllegalStateException e) {
+            log.warn("Caught: {}", e.getMessage());
+        }
     }
 
     private void failingStep() {

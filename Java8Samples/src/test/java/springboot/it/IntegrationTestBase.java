@@ -18,7 +18,7 @@ import springboot.repository.TagRepository;
  * requests to it, and start every test with an empty database.
  *
  * <p>Keywords: integration test, @SpringBootTest(webEnvironment = RANDOM_PORT), @LocalServerPort,
- * RestTestClient, @ActiveProfiles, @BeforeEach, test data setup.
+ * RestTestClient, @ActiveProfiles, @BeforeEach, test data setup, HTTP Basic login.
  *
  * <p>First written: 2026-11-30.
  */
@@ -46,16 +46,31 @@ abstract class IntegrationTestBase {
     @Autowired
     private CategoryRepository categoryRepository;
 
-    // RestTestClient (Spring Framework 7) sends real HTTP requests and checks the answers
+    // RestTestClient (Spring Framework 7) sends real HTTP requests and checks the answers.
+    // "client" logs in as admin, who may do everything, so the API tests are about the API.
+    // SecurityIT uses anonymous() and loggedInAs(...) to test the security rules.
     protected RestTestClient client;
 
     @BeforeEach
     void startWithAnEmptyDatabase() {
-        client = RestTestClient.bindToServer().baseUrl("http://localhost:" + port).build();
+        client = loggedInAs("admin", "admin123");
         // Products first: they point to tags and categories (foreign keys)
         productRepository.deleteAll();
         tagRepository.deleteAll();
         categoryRepository.deleteAll();
+    }
+
+    // A client that sends no login
+    protected RestTestClient anonymous() {
+        return RestTestClient.bindToServer().baseUrl("http://localhost:" + port).build();
+    }
+
+    // A client that sends "Authorization: Basic ..." with this user name and password
+    protected RestTestClient loggedInAs(String username, String password) {
+        return RestTestClient.bindToServer()
+                .baseUrl("http://localhost:" + port)
+                .defaultHeaders(headers -> headers.setBasicAuth(username, password))
+                .build();
     }
 
     // Helpers that create test data through the API itself, and return the new id

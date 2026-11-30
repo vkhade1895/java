@@ -9,3 +9,7 @@ spring:
     hibernate:
       # Create the tables at the start and drop them at the end
       ddl-auto: create-drop
+  web:
+    # Error messages in English, whatever the language of the computer. The tests compare
+    # messages like "must not be blank" word for word.
+    locale: en

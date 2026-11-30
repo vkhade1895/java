@@ -34,12 +34,16 @@ import springboot.repository.TagRepository;
  * Java code.
  *
  * <p>Keywords: Cucumber, step definitions, @Given, @When, @Then, @Before hook, DataTable,
- * DocString, Cucumber expressions, JsonPath, RestTestClient.
+ * DocString, Cucumber expressions, JsonPath, RestTestClient, HTTP Basic login.
  *
  * <p>First written: 2026-11-30.
  */
 // Cucumber creates a new ApiSteps object for every scenario, so the fields below (the ids and
 // the last response) never leak from one scenario to the next.
+//
+// Logins: the When steps log in as admin (who may do everything) unless a scenario says
+// "Given I am not logged in" or "Given I am logged in as ...". The Given steps that create
+// data always use admin.
 //
 // Names in curly brackets in a path or body, like "/api/products/{Laptop}", are replaced by the
 // id of the product or category with that name, created in a Given step.
@@ -61,8 +65,15 @@ public class ApiSteps {
     @Autowired
     private CategoryRepository categoryRepository;
 
-    private RestTestClient client;
+    // The demo users from SecurityConfig
+    private static final Map<String, String> PASSWORDS =
+            Map.of("admin", "admin123", "user", "user123");
+
     private final Map<String, Long> ids = new HashMap<>();   // name -> id
+
+    // The login for the When steps: null means not logged in
+    private String username = "admin";
+    private String password = "admin123";
 
     // The last response
     private int status;
@@ -72,10 +83,29 @@ public class ApiSteps {
     // A hook: runs before every scenario
     @Before
     public void startWithAnEmptyDatabase() {
-        client = RestTestClient.bindToServer().baseUrl("http://localhost:" + port).build();
         productRepository.deleteAll();   // products first: they point to tags and categories
         tagRepository.deleteAll();
         categoryRepository.deleteAll();
+    }
+
+    // ---------- Given: who is calling ----------
+
+    @Given("I am not logged in")
+    public void iAmNotLoggedIn() {
+        username = null;
+        password = null;
+    }
+
+    @Given("I am logged in as {string}")
+    public void iAmLoggedInAs(String user) {
+        username = user;
+        password = PASSWORDS.get(user);
+    }
+
+    @Given("I log in as {string} with the password {string}")
+    public void iLogInWithThePassword(String user, String secret) {
+        username = user;
+        password = secret;
     }
 
     // ---------- Given: create test data through the API ----------
@@ -83,8 +113,7 @@ public class ApiSteps {
     @Given("these categories exist:")
     public void theseCategoriesExist(DataTable table) {
         for (Map<String, String> row : table.asMaps()) {
-            send("POST", "/api/categories", "{\"name\": \"" + row.get("name") + "\"}",
-                    MediaType.APPLICATION_JSON_VALUE);
+            sendAsAdmin("POST", "/api/categories", "{\"name\": \"" + row.get("name") + "\"}");
             assertThat(status).as("create category %s", row.get("name")).isEqualTo(201);
             ids.put(row.get("name"), readId());
         }
@@ -99,7 +128,7 @@ public class ApiSteps {
                     .formatted(row.get("name"), row.get("price"), row.get("stock"),
                             row.get("category"), quotedOrNull(row.get("description")),
                             tagsJson(row.get("tags")));
-            send("POST", "/api/products", json, MediaType.APPLICATION_JSON_VALUE);
+            sendAsAdmin("POST", "/api/products", json);
             assertThat(status).as("create product %s", row.get("name")).isEqualTo(201);
             ids.put(row.get("name"), readId());
         }
@@ -115,6 +144,11 @@ public class ApiSteps {
     @When("I send {word} {string} with body:")
     public void iSendWithBody(String method, String path, String docString) {
         send(method, path, docString, MediaType.APPLICATION_JSON_VALUE);
+    }
+
+    @When("I send {word} {string} with the header {string} set to {string}")
+    public void iSendWithHeader(String method, String path, String header, String value) {
+        send(method, path, null, null, username, password, header, value);
     }
 
     @When("I send {word} {string} as {string} with body:")
@@ -158,6 +192,21 @@ public class ApiSteps {
         assertThat(String.valueOf(headers.getContentType())).startsWith(expected);
     }
 
+    @Then("the response header {string} is {string}")
+    public void theResponseHeaderIs(String header, String expected) {
+        assertThat(headers.getFirst(header)).as(header).isEqualTo(expected);
+    }
+
+    @Then("the response header {string} exists")
+    public void theResponseHeaderExists(String header) {
+        assertThat(headers.getFirst(header)).as(header).isNotBlank();
+    }
+
+    @Then("the response header {string} is missing")
+    public void theResponseHeaderIsMissing(String header) {
+        assertThat(headers.getFirst(header)).as(header).isNull();
+    }
+
     @Then("the response has a Location header for the new product")
     public void theResponseHasALocationHeader() {
         assertThat(String.valueOf(headers.getLocation())).endsWith("/api/products/" + readId());
@@ -176,8 +225,27 @@ public class ApiSteps {
     // ---------- Helpers ----------
 
     private void send(String method, String path, String requestBody, String contentType) {
+        send(method, path, requestBody, contentType, username, password, null, null);
+    }
+
+    private void sendAsAdmin(String method, String path, String json) {
+        send(method, path, json, MediaType.APPLICATION_JSON_VALUE, "admin", "admin123",
+                null, null);
+    }
+
+    private void send(String method, String path, String requestBody, String contentType,
+                      String user, String secret, String header, String headerValue) {
+        RestTestClient client = RestTestClient.bindToServer()
+                .baseUrl("http://localhost:" + port)
+                .build();
         RestTestClient.RequestBodySpec request =
                 client.method(HttpMethod.valueOf(method)).uri(withIds(path));
+        if (user != null) {
+            request.headers(h -> h.setBasicAuth(user, secret));   // HTTP Basic login
+        }
+        if (header != null) {
+            request.header(header, headerValue);
+        }
         RestTestClient.RequestHeadersSpec<?> ready = requestBody == null
                 ? request
                 : request.contentType(MediaType.parseMediaType(contentType))

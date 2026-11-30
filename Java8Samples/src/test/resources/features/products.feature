@@ -5,6 +5,8 @@ Feature: Products API
 
   # Background runs before every scenario in this file.
   # {Laptop} or {Books} in a path or body means "the id of Laptop" or "the id of Books".
+  # The products are saved in neither name nor price order, so the sort scenarios really test
+  # the sort.
   Background:
     Given these categories exist:
       | name        |
@@ -13,9 +15,9 @@ Feature: Products API
       | Garden      |
     And these products exist:
       | name       | price  | stock | category    | tags       | description    |
+      | Old Atlas  | 15.50  | 0     | Books       | sale       |                |
       | Laptop     | 999.99 | 5     | Electronics | sale, new  | 14-inch screen |
       | Headphones | 59.90  | 25    | Electronics | bestseller |                |
-      | Old Atlas  | 15.50  | 0     | Books       | sale       |                |
 
   # ---------- GET /api/products ----------
 
@@ -35,6 +37,20 @@ Feature: Products API
     When I send GET "/api/products?name=tablet"
     Then the response status is 200
     And the response has 0 items
+
+  # ---------- GET /api/products/paged ----------
+
+  Scenario: List products one page at a time, most expensive first
+    When I send GET "/api/products/paged?page=0&size=2&sort=price,desc"
+    Then the response status is 200
+    And the response field "content[*].name" is "Laptop, Headphones"
+    And the response field "page.totalElements" is "3"
+    And the response field "page.totalPages" is "2"
+
+  Scenario: A sort field that doesn't exist gives 400
+    When I send GET "/api/products/paged?sort=nope"
+    Then the response status is 400
+    And the response field "detail" is "Unknown sort field: nope"
 
   # ---------- GET /api/products/{id} ----------
 

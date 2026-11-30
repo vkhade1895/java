@@ -1,6 +1,8 @@
 package springboot.repository;
 
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -12,7 +14,7 @@ import springboot.entity.Product;
  * JOIN FETCH.
  *
  * <p>Keywords: JpaRepository, derived query, @EntityGraph, @Query, JOIN FETCH, @Param, N+1
- * problem.
+ * problem, paging with Pageable and Page.
  *
  * <p>First written: 2026-11-26.
  */
@@ -30,6 +32,15 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     // Derived query: where upper(name) like upper('%text%') order by name
     @EntityGraph(attributePaths = {"category", "details", "tags"})
     List<Product> findByNameContainingIgnoreCaseOrderByNameAsc(String text);
+
+    // Paging: Spring Data adds "offset ... fetch first ... rows" (one page) and runs a second
+    // query that counts all the rows (for totalElements and totalPages).
+    // The graph loads only the single-value fields. With the tags collection in it, Hibernate
+    // can't page in the database: it would load every row and page in memory. The tags of the
+    // page are loaded in one extra query instead (default_batch_fetch_size in application.yml).
+    @Override
+    @EntityGraph(attributePaths = {"category", "details"})
+    Page<Product> findAll(Pageable pageable);
 
     // Fix 2, JOIN FETCH in JPQL: a join that also fills the fields with the joined rows.
     // LEFT JOIN FETCH keeps products with no details or no tags.

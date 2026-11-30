@@ -13,7 +13,7 @@ import org.junit.platform.suite.api.Suite;
  * in ApiSteps. Run this class to run them all.
  *
  * <p>Keywords: BDD, Cucumber, Gherkin, JUnit Platform Suite, @Suite, @IncludeEngines, feature
- * files with @SelectPackages, glue, report.
+ * files with @SelectPackages, glue, HTML and JSON reports.
  *
  * <p>First written: 2026-11-30.
  */
@@ -24,14 +24,16 @@ import org.junit.platform.suite.api.Suite;
 // @Suite + @IncludeEngines("cucumber"): JUnit starts Cucumber.
 // @SelectPackages("features"): run the .feature files in src/test/resources/features.
 // GLUE: the package with the step definitions and the Spring setup.
-// PLUGIN: "pretty" prints each step in the console; "html" writes a report to
-// target/cucumber-report.html.
+// PLUGIN: "pretty" prints each step in the console. "html" and "json" save the report in
+// target/cucumber-reports (target is Maven's build folder, so "mvn clean" deletes it):
+// cucumber.html is for people, cucumber.json has the same results as data for CI tools.
 // The name ends in IT, so it runs with the integration tests in "mvn verify".
 @Suite
 @IncludeEngines("cucumber")
 @SelectPackages("features")
 @ConfigurationParameter(key = GLUE_PROPERTY_NAME, value = "springboot.bdd")
-@ConfigurationParameter(key = PLUGIN_PROPERTY_NAME,
-        value = "pretty, html:target/cucumber-report.html")
+@ConfigurationParameter(key = PLUGIN_PROPERTY_NAME, value = "pretty,"
+        + " html:target/cucumber-reports/cucumber.html,"
+        + " json:target/cucumber-reports/cucumber.json")
 public class CucumberIT {
 }

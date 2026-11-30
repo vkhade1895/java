@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -56,7 +57,7 @@ public class CategoryController {
         return categoryService.findAll();
     }
 
-    @Operation(summary = "Create a category")
+    @Operation(summary = "Create a category (ADMIN only)")
     @ApiResponse(responseCode = "201", description = "Created")
     @ApiResponse(responseCode = "400", description = "The name is blank or too long",
             content = @Content(mediaType = PROBLEM_JSON,
@@ -64,6 +65,7 @@ public class CategoryController {
     @ApiResponse(responseCode = "409", description = "A category with this name already exists",
             content = @Content(mediaType = PROBLEM_JSON,
                     schema = @Schema(implementation = ProblemDetail.class)))
+    @SecurityRequirement(name = "basicAuth")
     @PostMapping
     public ResponseEntity<CategoryResponse> create(@Valid @RequestBody CategoryRequest request) {
         // 201 with no Location header: there is no GET /api/categories/{id} to point to

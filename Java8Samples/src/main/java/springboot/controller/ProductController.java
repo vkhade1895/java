@@ -5,10 +5,15 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -45,6 +50,7 @@ import springboot.service.ProductService;
 //
 //   GET    /api/products              200  all products
 //   GET    /api/products?name=lap     200  products whose name contains "lap"
+//   GET    /api/products/paged?page=0&size=5&sort=price,desc   200  one page, sorted
 //   GET    /api/products/1            200, or 404 if there is no product 1
 //   POST   /api/products              201  with a Location header, or 400 if the body is invalid
 //   PUT    /api/products/1            200  replaces the whole product
@@ -77,6 +83,18 @@ public class ProductController {
         return productService.findAll(name);
     }
 
+    // Paging: Spring fills the Pageable from ?page= (starts at 0), &size= and &sort=field,asc|desc.
+    // @PageableDefault is used when they are missing. The largest page size is set in
+    // application.yml. PagedModel is the stable JSON shape for a page: {"content": [...],
+    // "page": {"size", "number", "totalElements", "totalPages"}}.
+    // @ParameterObject shows page, size and sort as separate parameters in Swagger.
+    @Operation(summary = "List products one page at a time, sorted")
+    @GetMapping("/paged")
+    public PagedModel<ProductResponse> getPage(
+            @ParameterObject @PageableDefault(size = 5, sort = "name") Pageable pageable) {
+        return new PagedModel<>(productService.findPage(pageable));
+    }
+
     // @PathVariable reads {id} from the path. A missing product throws
     // ResourceNotFoundException, and GlobalExceptionHandler answers 404.
     @Operation(summary = "Get one product")
@@ -101,6 +119,7 @@ public class ProductController {
     @ApiResponse(responseCode = "404", description = "No category with this categoryId",
             content = @Content(mediaType = PROBLEM_JSON,
                     schema = @Schema(implementation = ProblemDetail.class)))
+    @SecurityRequirement(name = "basicAuth")
     @PostMapping
     public ResponseEntity<ProductResponse> create(@Valid @RequestBody ProductRequest request) {
         ProductResponse created = productService.create(request);
@@ -120,6 +139,7 @@ public class ProductController {
     @ApiResponse(responseCode = "404", description = "No product or no category with this id",
             content = @Content(mediaType = PROBLEM_JSON,
                     schema = @Schema(implementation = ProblemDetail.class)))
+    @SecurityRequirement(name = "basicAuth")
     @PutMapping("/{id}")
     public ProductResponse update(@PathVariable Long id,
                                   @Valid @RequestBody ProductRequest request) {
@@ -135,6 +155,7 @@ public class ProductController {
     @ApiResponse(responseCode = "404", description = "No product with this id",
             content = @Content(mediaType = PROBLEM_JSON,
                     schema = @Schema(implementation = ProblemDetail.class)))
+    @SecurityRequirement(name = "basicAuth")
     @PatchMapping("/{id}/price")
     public ProductResponse updatePrice(@PathVariable Long id,
                                        @Valid @RequestBody PriceUpdateRequest request) {
@@ -142,11 +163,12 @@ public class ProductController {
     }
 
     // @ResponseStatus sets the status when the method returns normally: 204 No Content
-    @Operation(summary = "Delete a product")
+    @Operation(summary = "Delete a product (ADMIN only)")
     @ApiResponse(responseCode = "204", description = "Deleted")
     @ApiResponse(responseCode = "404", description = "No product with this id",
             content = @Content(mediaType = PROBLEM_JSON,
                     schema = @Schema(implementation = ProblemDetail.class)))
+    @SecurityRequirement(name = "basicAuth")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {

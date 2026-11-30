@@ -65,6 +65,50 @@ class ProductApiIT extends IntegrationTestBase {
                 .expectBody().json("[]");
     }
 
+    // ---------- GET /api/products/paged ----------
+
+    @Test
+    void pagedListReturnsOnePageSortedAsAsked() {
+        long electronics = createCategory("Electronics");
+        // Saved in a different order from the answer, so the test fails if the sort is ignored
+        createProduct("Mouse", "19.99", electronics, "[]");
+        createProduct("Laptop", "999.99", electronics, "[]");
+        createProduct("Headphones", "59.90", electronics, "[]");
+
+        client.get().uri("/api/products/paged?page=0&size=2&sort=price,desc").exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.content.length()").isEqualTo(2)
+                .jsonPath("$.content[0].name").isEqualTo("Laptop")       // most expensive first
+                .jsonPath("$.content[1].name").isEqualTo("Headphones")
+                .jsonPath("$.page.number").isEqualTo(0)
+                .jsonPath("$.page.size").isEqualTo(2)
+                .jsonPath("$.page.totalElements").isEqualTo(3)
+                .jsonPath("$.page.totalPages").isEqualTo(2);
+    }
+
+    @Test
+    void theLastPageHasTheRest() {
+        long electronics = createCategory("Electronics");
+        createProduct("Laptop", "999.99", electronics, "[\"sale\"]");
+        createProduct("Headphones", "59.90", electronics, "[]");
+        createProduct("Mouse", "19.99", electronics, "[]");
+
+        client.get().uri("/api/products/paged?page=1&size=2&sort=name").exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.content.length()").isEqualTo(1)
+                .jsonPath("$.content[0].name").isEqualTo("Mouse")
+                .jsonPath("$.content[0].category").isEqualTo("Electronics");
+    }
+
+    @Test
+    void anUnknownSortFieldReturns400() {
+        client.get().uri("/api/products/paged?sort=nope").exchange()
+                .expectStatus().isBadRequest()
+                .expectBody().jsonPath("$.detail").isEqualTo("Unknown sort field: nope");
+    }
+
     // ---------- GET /api/products/{id} ----------
 
     @Test
@@ -220,10 +264,10 @@ class ProductApiIT extends IntegrationTestBase {
         client.post().uri("/api/products")
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("""
-                        {"name": "Pen", "price": 1.50, "stock": 1, "categoryId": 42}""")
+                        {"name": "Pen", "price": 1.50, "stock": 1, "categoryId": 999}""")
                 .exchange()
                 .expectStatus().isNotFound()
-                .expectBody().jsonPath("$.detail").isEqualTo("Category 42 was not found");
+                .expectBody().jsonPath("$.detail").isEqualTo("Category 999 was not found");
     }
 
     // ---------- PUT /api/products/{id} ----------
@@ -279,10 +323,10 @@ class ProductApiIT extends IntegrationTestBase {
         client.put().uri("/api/products/{id}", id)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("""
-                        {"name": "Pen", "price": 1.50, "stock": 1, "categoryId": 42}""")
+                        {"name": "Pen", "price": 1.50, "stock": 1, "categoryId": 999}""")
                 .exchange()
                 .expectStatus().isNotFound()
-                .expectBody().jsonPath("$.detail").isEqualTo("Category 42 was not found");
+                .expectBody().jsonPath("$.detail").isEqualTo("Category 999 was not found");
     }
 
     @Test
@@ -345,6 +389,10 @@ class ProductApiIT extends IntegrationTestBase {
     void deleteReturns204AndTheProductIsGone() {
         long electronics = createCategory("Electronics");
         long id = createProduct("Laptop", "999.99", electronics, "[\"sale\"]");
+        // Read it once, so it is in the cache. Then the 404 below also proves that DELETE
+        // removed it from the cache (@CacheEvict).
+        client.get().uri("/api/products/{id}", id).exchange()
+                .expectStatus().isOk();
 
         client.delete().uri("/api/products/{id}", id).exchange()
                 .expectStatus().isNoContent()

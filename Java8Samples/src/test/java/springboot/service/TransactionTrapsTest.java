@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.UnexpectedRollbackException;
 import springboot.repository.CategoryRepository;
 
 /**
@@ -16,7 +17,7 @@ import springboot.repository.CategoryRepository;
  * whether the saved category is still in the database.
  *
  * <p>Keywords: @SpringBootTest, @AutoConfigureTestDatabase, @ActiveProfiles, rollback, checked
- * exception, rollbackFor, self-invocation, integration test.
+ * exception, rollbackFor, self-invocation, REQUIRES_NEW, rollback-only, integration test.
  *
  * <p>First written: 2026-11-26.
  */
@@ -69,6 +70,24 @@ class TransactionTrapsTest {
         assertThatThrownBy(() -> traps.callFromSameClass("Trap 4"))
                 .isInstanceOf(IllegalStateException.class);
         assertThat(saved("Trap 4")).isTrue();     // the trap: nothing was rolled back
+    }
+
+    @Test
+    void requiresNewKeepsTheInnerSaveWhenTheOuterRollsBack() {
+        assertThatThrownBy(() -> traps.outerFailsAfterAnInnerNewTransaction("Trap 5 outer",
+                "Trap 5 inner"))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(saved("Trap 5 outer")).isFalse();   // rolled back
+        assertThat(saved("Trap 5 inner")).isTrue();    // its own transaction was committed
+    }
+
+    @Test
+    void catchingAnErrorFromAJoinedTransactionStillRollsBackEverything() {
+        assertThatThrownBy(() -> traps.catchAnErrorFromAJoinedTransaction("Trap 6 outer",
+                "Trap 6 inner"))
+                .isInstanceOf(UnexpectedRollbackException.class);   // the trap
+        assertThat(saved("Trap 6 outer")).isFalse();
+        assertThat(saved("Trap 6 inner")).isFalse();
     }
 
     private boolean saved(String categoryName) {

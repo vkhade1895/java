@@ -256,6 +256,7 @@ It prints the Optional box itself. Use `orElse(...)` or `get()` to print the val
 - Keys in the same bucket form a linked list. The list becomes a balanced tree when a bucket gets more than 8 entries (once the table has at least 64 buckets).
 - The default size is 16 and the load factor is 0.75: when the table is 75% full, it doubles and the entries are spread out again.
 - `get` and `put` are O(1) on average.
+- More, with code: Q112 (how the bucket is picked, and the key traps) and Q113 (write your own HashMap).
 
 **Q57. Why override both `equals()` and `hashCode()` for map keys?**
 Equal objects must have the same hash code. Otherwise they land in different buckets and `get` can't find them. Records do this for you.
@@ -330,6 +331,7 @@ Each `+` creates a new String and copies all the characters, so the whole loop i
 
 **Q74. What is the String pool?**
 A part of the heap where string literals are stored once and shared. `"abc" == "abc"` is `true` (same object), but `new String("abc") == "abc"` is `false`. `intern()` returns the pooled copy.
+- More cases, with code: Q106.
 
 **Q75. Which String methods appear in this repo?**
 `split(" ")`, `String.join(" ", words)`, `toCharArray()`, `chars()`, `charAt(i)`, `toLowerCase()`, `repeat(n)` (Java 11), `compareTo` (for sorting), and `indexOf` / `lastIndexOf` (a character appears only once if both return the same index, as in `FirstNonRepeatedCharacter.usingIndexOf`).
@@ -428,7 +430,293 @@ The `pom.xml` compiles for Java 21.
 For a simple side-by-side guide to Java 8, 11, 17, 21 and 25 with code examples, see [JavaVersions.md](JavaVersions.md).
 
 **Q97. What's inside `pom.xml`?**
-A `parent` (`spring-boot-starter-parent` 4.2.0, which picks matching versions of all the Spring libraries and plugins), then `groupId` (the organisation), `artifactId` (the project name) and `version` (`1.0-SNAPSHOT` means "still in development"). Properties: `java.version` 21 (the parent turns it into `maven.compiler.release`, which also stops you from using methods that only newer Java versions have) and UTF-8 encoding. One dependency, `spring-boot-starter-webmvc` (Spring MVC and an embedded Tomcat, with no version because the parent sets it), and the `spring-boot-maven-plugin` (for `mvn spring-boot:run`, and a runnable jar from `mvn package`). Common commands: `mvn compile`, `mvn test`, `mvn package`, `mvn spring-boot:run`.
+- `parent`: `spring-boot-starter-parent` 4.2.0. It picks matching versions of the Spring libraries and plugins, so most dependencies have no version.
+- `groupId` (the organisation), `artifactId` (the project name) and `version` (`1.0-SNAPSHOT` means "still in development").
+- `properties`: `java.version` 21 (the parent turns it into `maven.compiler.release`), UTF-8, and the versions of the two libraries the parent doesn't manage: springdoc (Swagger) and Cucumber.
+- `dependencyManagement` imports the Cucumber BOM (a "bill of materials": one file that sets matching versions for all the Cucumber modules).
+- `dependencies`, by scope: **compile** is needed to build and run (web MVC, data JPA, validation, security, cache, AspectJ for AOP, the H2 console and springdoc). **runtime** is needed only to run (the H2 database). **test** is only for the tests (the webmvc, data JPA and security test starters, Cucumber and the JUnit suite).
+- `build/plugins`: `spring-boot-maven-plugin` (`mvn spring-boot:run`, and a runnable jar from `mvn package`) and `maven-failsafe-plugin` (runs the `*IT` classes in `mvn verify`; the Surefire plugin runs the `*Test` classes in `mvn test`).
+- Common commands: `mvn compile`, `mvn test`, `mvn verify`, `mvn package`, `mvn spring-boot:run`. Unit vs integration tests: [SpringBootQuestions.md](SpringBootQuestions.md) #46.
+
+### 1.15 Core language basics
+
+**Q98. `static` vs instance members, and why is `main` static?**
+- A `static` field belongs to the class, so all objects share one copy. An instance field belongs to each object, so every object has its own copy.
+- Use `static` for helpers that don't need an object's data, like `Math.max(1, 2)`. Instance methods work on one object's data, like `list.size()`.
+- A static method has no `this`, so it can't use instance fields or methods directly. It must create or be given an object first.
+- `main` is static so the JVM can call it before any object exists (it wouldn't know which constructor to call). Since Java 25, a plain `void main()` also works: see [JavaVersions.md](JavaVersions.md).
+- A static field lives as long as its class, so a static list or map that only grows is a classic memory leak (see A20).
+
+**Q99. What does `final` mean on a variable, a method and a class?**
+- Variable: it can be set only once. A `final` field must be set by the end of the constructor, and a `static final` field is a constant, like `MAX_SIZE`.
+- Method: a child class can't override it.
+- Class: no class can extend it, like `String` and `Integer` (records are final too, see Q25).
+- A `final` reference can't point to another object, but the object itself can still change: with `final List<String> names = new ArrayList<>()`, `names.add("Ravi")` works, but `names = new ArrayList<>()` won't compile.
+- So `final` alone doesn't make an object immutable. You also need private final fields, no setters and copies of the lists you receive (see C57).
+- Bonus: other threads always see the right values in `final` fields once the constructor ends (if it didn't leak `this`), so immutable objects are safe to share.
+
+**Q100. `final` vs `finally` vs `finalize()`?**
+- `final` is a keyword that stops changes: a variable can't be set again, a method can't be overridden and a class can't be extended.
+- `finally` is the block after `try`/`catch` that always runs, for clean-up like closing a file or unlocking a lock (see Q76 and Q77).
+- `finalize()` is a method of `Object` that the garbage collector may call before it removes an object. It is deprecated since Java 9 and marked for removal since Java 18.
+- Why: it may run late or never, it slows the GC down, and exceptions thrown inside it are silently ignored.
+- Instead, close resources with try-with-resources (see Q79). `java.lang.ref.Cleaner` (Java 9) can be a last safety net.
+
+**Q101. Static nested vs inner vs local vs anonymous classes?**
+- Static nested class: a `static class` inside another class. It doesn't need an outer object (`new Outer.Nested()`), like a `Builder` inside the class it builds.
+- Inner class (no `static`): every inner object belongs to an outer object and can use its fields. Create it with `outer.new Inner()`.
+- Local class: a class written inside a method. It can use the method's local variables if they are effectively final (see Q19).
+- Anonymous class: a class with no name, written and created in one go, like `new Comparator<String>() { ... }`. For a one-method interface, a lambda is shorter (see Q18).
+- Trap: an inner or anonymous object keeps a hidden reference to its outer object (since Java 18, only when it uses the outer object). The outer object then can't be garbage collected while the inner one is alive, which causes leaks with listeners and background tasks.
+- Make a nested class `static` unless it really needs the outer object.
+
+**Q102. What are the four access modifiers?**
+- From most open to most closed: `public`, `protected`, no keyword (package-private, the default) and `private`.
+
+| Modifier | Same class | Same package | Child class in another package | Everywhere else |
+|---|---|---|---|---|
+| `public` | yes | yes | yes | yes |
+| `protected` | yes | yes | yes | no |
+| no keyword | yes | yes | no | no |
+| `private` | yes | no | no | no |
+
+- Trap: `protected` is wider than no keyword, not narrower. It means "the same package, plus child classes anywhere".
+- `private` is per class, not per object, so `equals()` can read `other.name` directly. A top-level class can only be `public` or package-private.
+- Start with `private` and open up only what other classes really need.
+
+**Q103. Which methods does every class get from `Object`?**
+- `equals()` and `hashCode()`: compare objects by value. Override both together (see Q57).
+- `toString()`: the text you see when you print the object. The default is the class name, `@` and the hash code in hex, like `java.lang.Object@663c9e7a`.
+- `getClass()`: the real class of the object at run time.
+- `wait()`, `notify()` and `notifyAll()`: let threads wait for a signal. Call them only while holding the object's lock (inside `synchronized`), or they throw `IllegalMonitorStateException` (see C52 and C53).
+- `clone()` (protected, makes a shallow copy) and `finalize()` (deprecated, don't use it).
+- You can override only `equals`, `hashCode`, `toString`, `clone` and `finalize`. The others are `final`.
+
+**Q104. Is Java pass-by-value or pass-by-reference?**
+- Always pass-by-value: a method gets a copy of each argument. For an object, the copy is a copy of the reference.
+- Both references point to the same object, so `person.name = "Mira"` inside the method is seen by the caller.
+- `person = new Person("Zoe")` inside the method changes only the copy, so the caller doesn't see it. That's also why a `swap(a, b)` method can't work in Java.
+- A changed `int` parameter, or `s = s + "!"` on a `String` parameter, doesn't change the caller's variable either.
+- See the code: [PassByValue.java](../java/oop/PassByValue.java)
+
+**Q105. In what order do static blocks, instance blocks and constructors run for a parent and a child class?**
+- Static blocks run once, when the class is first used: the parent's first, then the child's.
+- For every `new Child()`: parent instance blocks, parent constructor, then the child's field values and instance blocks (in the order they are written), then the child constructor.
+- `super()` is always the first step of a constructor, even when you don't write it.
+- Trap: if the parent constructor calls a method that the child overrides, the child's method sees its fields still at `null` or `0`. From a constructor, call only private, static or final methods.
+- See the code: [InitializationOrder.java](../java/oop/InitializationOrder.java)
+
+**Q106. When is `==` true for two strings with the same text, and why use `equals()` anyway?**
+- Builds on Q73 and Q74. `"a" + "b"` is joined by the compiler, so it is the same pooled object as `"ab"`, and `==` is `true`.
+- `a + "b"` with a normal variable is joined at run time and makes a new object, so `==` is `false`. If `a` is `final` and set to a literal, it is a constant, so `==` is `true` again.
+- `intern()` returns the pooled copy: `(a + "b").intern() == "ab"` is `true`.
+- `new String("ab")` is never `==` the literal. It can create two objects: the literal in the pool and the new copy.
+- `==` depends on how the string was made. `equals()` compares the characters, so it is always the safe check.
+- See the code: [StringPool.java](../java/strings/StringPool.java)
+
+**Q107. Shallow copy vs deep copy, and why prefer a copy constructor to `clone()`?**
+- Shallow copy: a new object whose fields still point to the same inner objects. `new ArrayList<>(list)` is a new list holding the same element objects, so changing an element shows in both lists.
+- Deep copy: the inner objects are copied too, so the two copies share nothing that can change.
+- `clone()` is shallow by default and awkward: the class must implement `Cloneable` (or it throws `CloneNotSupportedException`), no constructor runs, and you can't give a `final` field a fresh copy inside it.
+- A copy constructor (`new Order(other)`) or a factory like `List.copyOf(list)` is plain code: the constructor's checks run, and you choose how deep to copy.
+- Immutable parts, like a `String`, can be shared safely, so copy only the parts that can change.
+
+**Q108. What can a Java `enum` do, and what are the common traps?**
+- An enum is a class with a fixed list of objects: `enum Status { ACTIVE, INACTIVE }`. Each value exists only once, so comparing with `==` is safe.
+- It can have fields, methods and a constructor. The constructor is always private (no `new Status()`). An enum can implement interfaces, but can't extend a class (it already extends `java.lang.Enum`).
+- `Status.valueOf("ACTIVE")` turns a String into a value, but throws `IllegalArgumentException` for an unknown name, even `"active"` (it's case-sensitive). `values()` returns all the values.
+- Never save `ordinal()` (the position, from 0) in a database or file: adding or reordering values changes it. Save `name()` or your own code field (in JPA, `@Enumerated(EnumType.STRING)`).
+- Use `EnumMap` and `EnumSet` for enum keys: they use an array or bits inside, so they're faster and smaller than `HashMap`/`HashSet`, and they keep the enum's order.
+- An enum with a single value is also the simplest Singleton (see C56).
+
+**Q109. How does Java serialization work, and why is it risky?**
+- Serialization turns an object into bytes (to save it or send it), and deserialization builds it back. The class must implement `Serializable`, a marker interface with no methods.
+- `serialVersionUID` is the class's version number. If it doesn't match when you read old bytes, you get `InvalidClassException`. Declare it yourself (`@Serial private static final long serialVersionUID = 1L;`): the generated one changes with almost any edit.
+- `transient` fields are skipped and come back as `null`, `0` or `false`. Use it for passwords and for fields that can't be saved, like a connection (otherwise: `NotSerializableException`). `static` fields aren't saved either.
+- Never deserialize data you don't trust: it can build objects of any serializable class on the class path, and attackers have used that to run their own code. If you must, allow only your classes with an `ObjectInputFilter` (Java 9).
+- Prefer JSON (Jackson) or Protobuf for files, APIs and messages: easy to read, works with other languages, and builds only the types you ask for.
+
+**Q110. What is exception chaining, and why pass the cause when you wrap an exception?**
+- Catch a low-level exception and throw your own with the original inside: `throw new PaymentFailedException("payment failed", e)`. `getCause()` returns the original, and the stack trace shows it after `Caused by:`. In a log, read the last `Caused by:` first: it is the root cause.
+- Mistake: `new PaymentFailedException(e.getMessage())` keeps only the text. The cause is `null`, and the stack trace no longer shows where the error started.
+- Wrapping a checked exception (Q78) in an unchecked one keeps `throws` out of every caller. Spring does this when it turns `SQLException` into `DataAccessException`.
+- Multi-catch: `catch (IOException | SQLException e)` handles both types in one block. The types can't extend each other.
+- See the code: [ExceptionChaining.java](../java/exceptions/ExceptionChaining.java)
+
+**Q111. How do you write a custom annotation, and what do `@Retention` and `@Target` mean?**
+- Declare it with `@interface`. Its settings look like methods and can have defaults: `String message() default "must not be empty";`.
+- `@Retention`: `SOURCE` is dropped by the compiler (like `@Override`), `CLASS` (the default) stays in the `.class` file but is invisible at run time, and `RUNTIME` can be read with reflection. `@Target(ElementType.FIELD)` allows it only on fields.
+- An annotation does nothing on its own: other code reads it. `validate()` loops over `getDeclaredFields()`, checks `isAnnotationPresent(...)` and calls `setAccessible(true)` to read private fields.
+- Spring (`@Autowired`, `@Transactional`) and Bean Validation (`@NotBlank`) work this way, so their annotations are `RUNTIME`. Without `RUNTIME`, reflection never finds yours.
+- See the code: [CustomAnnotation.java](../java/oop/CustomAnnotation.java)
+
+### 1.16 Collections and threads, in depth
+
+**Q112. How does HashMap pick a bucket for a key, and what are the common key traps?**
+- Builds on Q56. The bucket is `(n - 1) & hash`, where `hash = h ^ (h >>> 16)` mixes the high bits of `hashCode()` into the low bits, so keys that differ only in their high bits don't all share one bucket.
+- The size `n` is always a power of two, so `(n - 1) & hash` works like a fast `hash % n` and every bucket can be used. `new HashMap<>(10)` really gets 16 buckets.
+- A `hashCode()` that always returns the same number still works, but all keys share one bucket, so `get` becomes O(n). Java 8 turns a big bucket into a tree (O(log n)), but with the same hash code the tree can only sort `Comparable` keys (like `String`). Other keys, like `SameHashKey` in HashMapInternals, stay O(n).
+- A key changed after `put` is lost: `get` returns `null` while `size()` is still 1. Use keys that can't change (Q57).
+- `HashMap` allows one `null` key, but `ConcurrentHashMap` throws `NullPointerException`: when other threads change the map, a `null` from `get` couldn't tell "missing" from "the value is null" (Q59).
+- See the code: [HashMapInternals.java](../java/datastructures/HashMapInternals.java)
+
+**Q113. How would you write your own HashMap?**
+- An array of buckets. Each bucket is a linked list of nodes (`key`, `value`, `next`), so keys that collide share a list.
+- The bucket is `Math.floorMod(key.hashCode(), length)`. Plain `%` can give a negative index, because `hashCode()` can be negative.
+- `put` walks the list: if `equals` finds the key, it replaces the value, otherwise it adds a new node. `get` and `remove` walk the same list.
+- When the map is more than 75% full, double the array and add every node again, because a key's bucket depends on the array length.
+- O(1) on average, O(n) in the worst case (every key in one bucket). `new Node<K, V>[n]` doesn't compile, so create `new Node<?, ?>[n]` and cast it.
+- See the code: [MyHashMap.java](../java/datastructures/MyHashMap.java)
+
+**Q114. How does an `ArrayList` grow, and how does a `PriorityQueue` keep a heap in an array?**
+- An `ArrayList` keeps its items in an array. When it's full, `add` makes a new array about 1.5 times bigger and copies every item across (sizes 10, 15, 22, 33, ...).
+- A copy costs O(n) but happens rarely, so adding at the end is still O(1) on average. If you know the size, set it up front (`new ArrayList<>(10_000)`) to skip the copies. Removing items never shrinks the array (`trimToSize()` does).
+- A `PriorityQueue` is a binary heap in an array: the smallest item is at index 0, the children of index `i` are at `2i + 1` and `2i + 2`, and its parent is at `(i - 1) / 2`.
+- `offer` adds at the end and swaps the item up while it's smaller than its parent. `poll` moves the last item to the top and swaps it down. Both are O(log n), and `peek` is O(1) (see Q69).
+- Trap: printing or looping over a `PriorityQueue` isn't sorted (offering 5, 1, 4, 2, 3 prints `[1, 2, 4, 5, 3]`). Only `poll()` gives items in order. For the largest first, use `new PriorityQueue<>(Comparator.reverseOrder())`.
+
+**Q115. How do you make a list read-only or thread-safe?**
+- `Collections.unmodifiableList(list)` is only a read-only view: you can't change it through the view, but changes to the original list still show through it.
+- `List.copyOf(list)` and `List.of(...)` are real copies that can never change (and they reject nulls). If the list is already one of these, `List.copyOf` returns it without copying (see Q64).
+- `Collections.synchronizedList(list)` locks each method call on its own. A loop, or "check, then add", is several calls, so lock around it yourself: `synchronized (list) { for (String s : list) { ... } }`, or you can get `ConcurrentModificationException` (see Q68).
+- `CopyOnWriteArrayList` copies the whole array on every change. Reads and loops need no lock and never throw `ConcurrentModificationException`, because a loop sees a snapshot. Good for many reads and few writes, like a list of listeners.
+- A list that can never change is thread-safe for free, so `List.copyOf` is often the simplest answer.
+
+**Q116. How do you sort by several fields, handle null values, and avoid losing items in a TreeSet?**
+- Builds on Q66, Q67 and Q41. `comparingInt(Employee::salary).thenComparing(Employee::name)` breaks ties. Without it, equal items keep their old order (Java's sort is stable).
+- `comparing(Employee::name)` throws `NullPointerException` on a null name. `comparing(Employee::name, nullsLast(naturalOrder()))` puts the nulls at the end.
+- `TreeSet` and `TreeMap` treat `compare() == 0` as a duplicate. Sorted only by salary, a second employee with the same salary is silently dropped.
+- Fix: add a tie-break, so `compare()` returns 0 only when `equals()` is true ("consistent with equals"). A JDK class that isn't: `BigDecimal` `1.0` vs `1.00`.
+- In `compareTo`, use `Integer.compare(id, other.id)`, not `id - other.id`, which can overflow.
+- See the code: [ComparableVsComparator.java](../java/oop/ComparableVsComparator.java)
+
+**Q117. What are the ways to run code on a new thread, and what is the difference between `start()` and `run()`?**
+- Extend `Thread`, give a `Runnable` (often a lambda) to `new Thread(...)`, or send a `Callable` to an `ExecutorService`. Prefer `Runnable` or `Callable`: your class can still extend another class, and a pool can reuse its threads.
+- `Callable.call()` returns a value and may throw a checked exception. If it throws, `future.get()` throws `ExecutionException`, and `getCause()` is the real error (Q92 compares `get()` and `join()`).
+- `start()` creates a new thread, which calls `run()`. Calling `run()` yourself runs it on the current thread (`main`). Calling `start()` twice throws `IllegalThreadStateException`.
+- States: `NEW`, `RUNNABLE`, `BLOCKED`, `WAITING`, `TIMED_WAITING`, `TERMINATED`. `join()` waits until a thread is `TERMINATED`. `sleep()` keeps its locks; `wait()` must be inside `synchronized` and gives the lock back.
+- `shutdown()` lets queued tasks finish; `shutdownNow()` interrupts running tasks and returns the ones that never started.
+- See the code: [ThreadBasics.java](../java/concurrency/ThreadBasics.java)
+
+**Q118. What happens when a `ThreadPoolExecutor` is full, and why is `Executors.newFixedThreadPool` risky?**
+- A new task goes to a core thread, then to the queue, then to an extra thread up to the max size, and then to the rejection policy (A2). Extra threads start only when the queue is full.
+- `AbortPolicy` (the default) throws `RejectedExecutionException`. `CallerRunsPolicy` runs the task on the caller's thread, so the caller slows down and no work is lost. `DiscardPolicy` and `DiscardOldestPolicy` drop tasks without telling anyone.
+- `newFixedThreadPool(n)` uses a `LinkedBlockingQueue` with no limit, so a flood of tasks can cause `OutOfMemoryError`. Build a `ThreadPoolExecutor` with a bounded queue (`ArrayBlockingQueue`) and a rejection policy (sizing: A21).
+- See the code: [ThreadPoolDemo.java](../java/concurrency/ThreadPoolDemo.java)
+
+**Q119. Why can counting words with `get()` then `put()` lose counts, even on a `ConcurrentHashMap`?**
+- Each call is thread-safe on its own, but the pair is not. Two threads can both read 7 and both write 8, so one count is lost (a "check-then-act" race).
+- Use one atomic call: `map.merge(word, 1, Integer::sum)` or `map.compute(word, (w, n) -> n == null ? 1 : n + 1)`. Use `putIfAbsent` or `computeIfAbsent` instead of `if (!map.containsKey(k)) map.put(k, v)`.
+- `Hashtable` and `Collections.synchronizedMap` have the same problem. Q59 and A6 explain how `ConcurrentHashMap` locks.
+- See the code: [ConcurrentMapCounting.java](../java/concurrency/ConcurrentMapCounting.java)
+
+### 1.17 Optional, dates and the JVM
+
+**Q120. How do you use Optional well, and where should you not use it?**
+- Builds on Q52 to Q55. `Optional.of(null)` throws `NullPointerException`. Use `Optional.ofNullable(x)` when `x` can be null.
+- Replace nested null checks with one chain: `Optional.ofNullable(person).map(Person::address).map(Address::city).orElse("Unknown")`. `map` stops at the first `null`.
+- If a getter already returns an `Optional`, use `flatMap`. `map` would give `Optional<Optional<Address>>`.
+- When a missing value is an error, use `orElseThrow(() -> new IllegalArgumentException("..."))` with a clear message.
+- Use `Optional` only as a return type, not for fields or method parameters. For collections, return an empty list instead of `null` or `Optional<List<...>>`.
+- See the code: [OptionalBestPractices.java](../java/functional/OptionalBestPractices.java)
+
+**Q121. `LocalDateTime` vs `ZonedDateTime` vs `Instant`, and `Duration` vs `Period`?**
+- `LocalDate` and `LocalDateTime` have no time zone, so they are not an exact moment. `ZonedDateTime` is a moment in a place, with its daylight-saving rules. `Instant` is a moment in UTC: store and send timestamps as `Instant`, and convert to a zone only to show them.
+- `Duration` is exact time (hours, minutes, seconds). `Period` is calendar time (years, months, days). On the day London's clocks go forward, `plusDays(1)` keeps 12:00 (only 23 real hours), but `plusHours(24)` gives 13:00.
+- java.time objects are immutable and thread-safe: `plusDays` returns a new object, and one `static final DateTimeFormatter` can be shared. The old `SimpleDateFormat` is not thread-safe.
+- For tests, take a `Clock` and call `LocalDate.now(clock)`. A test passes `Clock.fixed(...)`, so the date never changes.
+- See the code: [DateTimeDemo.java](../java/modern/DateTimeDemo.java)
+
+**Q122. How does garbage collection work?**
+- The GC frees the memory of objects the program can no longer reach. It starts from the GC roots (local variables of running methods, static fields, live threads), marks every object it can reach, and the rest is garbage.
+- What matters is whether an object can be reached, so two objects that point only to each other are still collected.
+- Most objects die young, so the heap is split into generations: new objects go into the young generation (Eden), and objects that survive a few GCs are moved ("promoted") to the old generation.
+- A minor GC cleans only the young generation; it runs often and is fast. A full GC cleans the whole heap and is slow; frequent full GCs usually mean the heap is too small or there's a leak (see A20).
+- Stop-the-world pause: the GC stops all your threads for part of its work. G1 keeps these pauses short and ZGC aims for under a millisecond (see A11).
+- `System.gc()` is only a hint that the JVM may ignore. You can't choose when an object is removed.
+
+**Q123. Strong vs soft vs weak vs phantom references?**
+- Strong: a normal reference (`Order order = new Order()`). The GC never removes an object while a strong reference points to it.
+- Soft (`SoftReference`): the GC keeps the object while there's enough memory, and always clears it before throwing `OutOfMemoryError`. It was used for caches, but a cache with a size limit (like Caffeine) is easier to control.
+- Weak (`WeakReference`): removed at the next GC that finds no strong reference to the object. `WeakHashMap` has weak keys, so an entry disappears once its key isn't used anywhere else.
+- Phantom (`PhantomReference`): `get()` always returns `null`. It only tells you, through a `ReferenceQueue`, that the object is gone, so you can clean up. `Cleaner` (Java 9) is built on it.
+- `ThreadLocal` keys are weak but the values are strong, so a value stays in memory as long as its thread lives. Pool threads rarely end, so always call `remove()` (see A18).
+
+**Q124. JDK vs JRE vs JVM, and what does the JIT compiler do?**
+- JVM: runs bytecode, the `.class` files that `javac` makes. Bytecode is the same on every OS, and each OS has its own JVM: "write once, run anywhere". (Class loading: see A22.)
+- JRE: the JVM plus the standard library, enough to run a program. JDK: the JRE plus tools like `javac`, `jar`, `jshell`, `jcmd` and `jlink`. Since Java 11, Oracle ships only the JDK, and `jlink` can build a small runtime for one app.
+- The JVM first interprets the bytecode (slow) and counts how often each method runs. The JIT (just-in-time) compiler turns the hot methods into native machine code.
+- Tiered compilation: the C1 compiler quickly turns a hot method into simple machine code. If it stays hot, the C2 compiler compiles it again with strong optimizations (like inlining), based on how the code really ran.
+- That's why a new service is slow for its first requests and needs warm-up: send some test traffic before real traffic. Java 24+ can also save an AOT cache from a training run, so later starts are faster.
+
+### 1.18 Design patterns
+
+One table first, then the patterns one by one. Strategy is shown inside [SolidPrinciples.java](../java/design/SolidPrinciples.java) (the O part).
+
+| Pattern | The problem it solves | In this repo | JDK example | Spring example |
+|---|---|---|---|---|
+| Singleton | Only one object of a class, shared by all the code | [Singletons](../java/design/Singletons.java), [BreakingSingletons](../java/design/BreakingSingletons.java) | `Runtime.getRuntime()` | Beans are singletons by default (one per container) |
+| Builder | Build an object with many optional fields in readable steps | [BuilderPattern](../java/design/BuilderPattern.java) | `HttpRequest.newBuilder().uri(...).build()`, `StringBuilder` | `ResponseEntity.ok().body(...)`, `UriComponentsBuilder` |
+| Strategy | Swap one way of doing a job for another without changing the caller | [SolidPrinciples](../java/design/SolidPrinciples.java) (the `Discount` classes) | A `Comparator` passed to `list.sort(...)` | Inject a `List` or `Map` of beans that implement one interface, and pick one at run time |
+| Factory | Create the right class without the caller calling `new` | [FactoryPattern](../java/design/FactoryPattern.java) | `List.of`, `Executors.newFixedThreadPool`, `Calendar.getInstance` | `BeanFactory`, `@Bean` methods |
+| Observer | Tell many listeners when something happens, without knowing what they do | [ObserverPattern](../java/design/ObserverPattern.java) | `PropertyChangeListener` | `ApplicationEventPublisher` and `@EventListener` |
+| Decorator | Add features by wrapping, instead of a subclass for every mix | [DecoratorPattern](../java/design/DecoratorPattern.java) | `new BufferedReader(new InputStreamReader(in))`, `Collections.unmodifiableList` | `ContentCachingRequestWrapper` (wraps a request so its body can be read again) |
+| Template Method | Fix the steps in a parent class; child classes fill in only the step that changes | [TemplateMethodPattern](../java/design/TemplateMethodPattern.java) | `AbstractList`, `HttpServlet.service()` calling `doGet()` | `JdbcTemplate` with a `RowMapper` callback |
+| Proxy | Run extra code around each call to an object, without the caller knowing | [ProxyPattern](../java/design/ProxyPattern.java) | `java.lang.reflect.Proxy` | `@Transactional`, `@Cacheable` and `@Async` proxies |
+| Adapter | Make a class with the wrong interface fit the one you need | - | `Arrays.asList` (array → `List`), `InputStreamReader` (bytes → characters) | `HandlerAdapter` (lets `DispatcherServlet` call any kind of controller) |
+| Facade | One simple entry point in front of many complex classes | - | `Files.readString(path)` (hides opening, reading and closing the file) | `RestClient` (one call hides the HTTP connection and the JSON conversion) |
+| Chain of Responsibility | Pass a request along a chain; each handler deals with it or passes it on | [RequestIdFilter](../java/springboot/web/RequestIdFilter.java) (calls `chain.doFilter(...)`) | `java.util.logging.Logger.log()`, servlet `Filter.doFilter()` | The Spring Security filter chain, `HandlerInterceptor`s |
+
+**Q125. What is the Factory pattern, and where does Java or Spring use it?**
+- One method decides which class to create and returns it as an interface: `PaymentFactory.create("CARD")` gives a `Payment`. Callers never call `new` on the exact class.
+- A new type changes only the factory. An unknown type should throw `IllegalArgumentException`, not return `null`.
+- JDK: `List.of(...)`, `Executors.newFixedThreadPool(4)`, `Calendar.getInstance()`. Spring: the `BeanFactory` creates beans, and a `@Bean` method is a factory method (A24).
+- See the code: [FactoryPattern.java](../java/design/FactoryPattern.java)
+
+**Q126. What is the Observer pattern, and where does Spring use it?**
+- A publisher keeps a list of listeners and calls all of them when something happens. It doesn't know what each listener does, and listeners can be added or removed while the program runs.
+- Trap: the publisher holds every listener, so a listener that is never removed can't be garbage collected (a memory leak, see A20).
+- Spring: `ApplicationEventPublisher.publishEvent(...)` calls every `@EventListener` method, by default one after another in the same thread. Between services, the same idea is Kafka.
+- See the code: [ObserverPattern.java](../java/design/ObserverPattern.java)
+
+**Q127. What is the Decorator pattern? Give a JDK example.**
+- A wrapper with the same interface as the object it wraps. It passes the call on and adds a feature before or after. Wrappers can be stacked in any order.
+- It saves you from writing a subclass for every mix (`EmailSmsNotifier`, `EmailSlackNotifier`, ...): composition over inheritance.
+- JDK: `new BufferedReader(new InputStreamReader(in))` and `Collections.unmodifiableList(list)`. Trap: `unmodifiableList` is a view, so later changes to `list` still show through. `List.copyOf` makes a real copy (Q64).
+- See the code: [DecoratorPattern.java](../java/design/DecoratorPattern.java)
+
+**Q128. What is the Template Method pattern, and where does Java or Spring use it?**
+- A parent class has a `final` method that runs the steps in a fixed order (read → parse → save). Child classes write only the step that changes (`parse()`).
+- An abstract step must be written by every child class. A hook is a step with a default body that a child class may override.
+- JDK: `AbstractList` (write `get()` and `size()`, get the rest) and `HttpServlet.service()`, which calls your `doGet()`. Spring: `JdbcTemplate` does the same with a callback (`RowMapper`) instead of a child class.
+- See the code: [TemplateMethodPattern.java](../java/design/TemplateMethodPattern.java)
+
+**Q129. What is the Proxy pattern, and how does Spring's `@Transactional` use it?**
+- A proxy has the same interface as the real object and runs extra code around each call: begin and commit a transaction, check security, use a cache.
+- `java.lang.reflect.Proxy` makes one while the program runs and sends every call to one `InvocationHandler`, but it needs an interface. Spring Boot uses CGLIB by default (a subclass of your class), so a `final` class or a `final` or `private` method can't be proxied.
+- Trap: `this.audit()` inside the class calls the real object, not the proxy, so `@Transactional` on `audit()` is skipped (A14).
+- See the code: [ProxyPattern.java](../java/design/ProxyPattern.java)
+
+**Q130. How can a Singleton be broken, and how do you stop it?**
+- Reflection: `setAccessible(true)` on the private constructor makes a second object. Fix: the constructor throws if the instance already exists.
+- Serialization: reading the object back creates a new one without calling the constructor. Fix: `readResolve()` returns the existing instance.
+- An `enum` singleton is safe from both (reflection throws `Cannot reflectively create enum objects`), which is why it is the safest way (C56).
+- See the code: [BreakingSingletons.java](../java/design/BreakingSingletons.java)
+
+**Q131. Factory method vs abstract factory?**
+- Factory method: one create method that child classes override to pick the object. JDK: `iterator()`, where every collection returns its own kind of `Iterator`.
+- Abstract factory: one object with several create methods for a family of objects that must match, like `createButton()` and `createMenu()` in a `WindowsUiFactory` and a `MacUiFactory`.
+- A simple factory (one static method with a `switch`, like `PaymentFactory` in [FactoryPattern.java](../java/design/FactoryPattern.java)) is neither, but it's the one you'll write most often.
+
+**Q132. Decorator vs proxy: what's the difference?**
+- Both wrap an object with the same interface and pass the calls on, so the code can look the same.
+- Decorator ([DecoratorPattern.java](../java/design/DecoratorPattern.java)): adds a feature, and the caller stacks the wrappers on purpose, like `new BufferedReader(new InputStreamReader(in))`.
+- Proxy ([ProxyPattern.java](../java/design/ProxyPattern.java)): controls access to the object (transactions, security, caching, lazy loading). A framework usually creates it, and the caller doesn't know it's there, like `@Transactional`.
+
+**Q133. Composition vs inheritance: which should you prefer?**
+- Inheritance ("is-a") reuses the parent's code but ties the child to it: a change in the parent can break every child, and the child must keep every promise the parent makes (the `BadSquare` example in the L part of [SolidPrinciples.java](../java/design/SolidPrinciples.java)).
+- Composition ("has-a"): the class holds another object and calls it, so that part can be swapped, even while the program runs (Strategy, Decorator).
+- Prefer composition. Use inheritance only for a real "is-a", where the child can do everything the parent can (Template Method is a good use).
 
 ---
 
@@ -795,6 +1083,27 @@ The other coding questions from Questions.md were already in the code, and now a
 **C78. Builder pattern** ([BuilderPattern.java](../java/design/BuilderPattern.java))
 - Example: `new User.Builder("Asha").email("asha@example.com").age(30).build()`
 - Idea: a private constructor that takes the builder, methods that set one value and return `this`, and checks in `build()`.
+
+### Low-level design
+
+A low-level design (or "machine coding") round asks you to write a few classes that work together, not one method. How to answer:
+
+- Start with the requirements: ask what it must do, and say what you leave out for now (for the parking lot: payment and floors).
+- Name the main classes (the nouns) and how they relate ("has-a" or "is-a"). Use an `enum` for a fixed set of choices, a `record` for data that never changes, and a normal class for things that change.
+- Write the core methods first (`park()` and `leave()`), keep the rules in one class, and say how you'd make it safe for many threads.
+- Finish with how to extend it: new rules come in through an interface (a `PricingStrategy`), so old code doesn't change. Worked example: [ParkingLot.java](../java/design/ParkingLot.java).
+
+**C79. Rate limiter (token bucket)** ([RateLimiter.java](../java/design/RateLimiter.java))
+Allow at most N requests at once, with R new tokens every second. `tryAcquire()` returns `true` or `false`, and many threads can call it at the same time.
+- Example: capacity 3, 1 token a second: 5 quick calls → `true, true, true, false, false`; 1 second later → `true`
+- Idea: keep `tokens` and the time of the last refill. On each call, add `seconds passed × R` (never above N), then take a token if there is one. Make `tryAcquire()` `synchronized`, and pass the clock in (a `LongSupplier`) so a test can use a fake clock.
+- Follow-ups: fixed window vs sliding window, and one shared limit for many servers in Redis (S1). Reply `HTTP 429 Too Many Requests` when the answer is `false`.
+
+**C80. Parking lot (low-level design)** ([ParkingLot.java](../java/design/ParkingLot.java))
+Design a parking lot with small, medium and large spots. A vehicle parks in the first free spot that is big enough and gets a ticket. Leaving with the ticket frees the spot.
+- Example: spots SMALL, MEDIUM, LARGE: car → spot 2, bike → spot 1, second car → spot 3, bus → `Optional.empty()`; after the second car leaves, the bus gets spot 3
+- Idea: `enum VehicleSize` (written small to big, so `compareTo` checks the fit), records for `Vehicle` and `Ticket`, a `Spot` class (its vehicle changes), and `ParkingLot` with `park()` and `leave()`. A full lot returns `Optional.empty()`: it's a normal case, not an error. `leave()` checks the ticket, so an old ticket can't free a spot that another vehicle is using now.
+- Follow-ups: thread safety (`synchronized`), pricing with an entry time and a `PricingStrategy`, more floors, and best fit instead of first fit.
 
 ---
 

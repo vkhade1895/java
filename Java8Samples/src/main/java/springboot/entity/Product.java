@@ -146,12 +146,18 @@ public class Product {
         tag.removeProduct(this);
     }
 
+    // Changes only the tags that differ. Each add or remove also changes the tag's own list of
+    // products (the other side), and that loads the whole list from the database.
     public void replaceTags(Set<Tag> newTags) {
-        for (Tag tag : Set.copyOf(tags)) {
-            removeTag(tag);
+        for (Tag tag : Set.copyOf(tags)) {      // a copy, because removeTag() changes tags
+            if (!newTags.contains(tag)) {
+                removeTag(tag);
+            }
         }
         for (Tag tag : newTags) {
-            addTag(tag);
+            if (!tags.contains(tag)) {
+                addTag(tag);
+            }
         }
     }
 

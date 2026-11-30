@@ -71,6 +71,24 @@
             <artifactId>spring-boot-h2console</artifactId>
         </dependency>
 
+        <!-- Caching with @Cacheable. With no cache server, the cache is kept in memory. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-cache</artifactId>
+        </dependency>
+
+        <!-- AOP with @Aspect (Spring Boot 4 renamed spring-boot-starter-aop to aspectj) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-aspectj</artifactId>
+        </dependency>
+
+        <!-- Spring Security: who you are (login) and what you may do (roles) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+
         <!-- Swagger: the OpenAPI spec at /v3/api-docs and the Swagger UI at /swagger-ui.html -->
         <dependency>
             <groupId>org.springdoc</groupId>
@@ -87,6 +105,12 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- @WithMockUser and other helpers to test secured code -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-test</artifactId>
             <scope>test</scope>
         </dependency>
 
