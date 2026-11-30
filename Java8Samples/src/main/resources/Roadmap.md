@@ -106,3 +106,9 @@ Long answers go in [Questions.md](Questions.md), with the short version in Inter
 - The README builder is saved in `Java8Samples/scripts/make_readme.py`. After you add a class, run `python3 scripts/make_readme.py` in the `Java8Samples` folder to rebuild the README tables.
 - InterviewQuestions.md and Questions.md now link to [SpringBootQuestions.md](SpringBootQuestions.md) and [Databases.md](Databases.md).
 - A short README in the top folder of the repo, so GitHub shows it on the front page.
+
+### Integration tests, BDD tests and Swagger (done 1 Dec 2026)
+
+- 40 integration tests (`src/test/java/springboot/it`) and 52 BDD scenarios (`src/test/resources/features`) for every endpoint and every error answer.
+- A Swagger UI at http://localhost:8080/swagger-ui.html, and the spec saved in `Java8Samples/openapi.yaml`.
+- How to run them: see "How to run the tests" in the [README](../../../README.md#how-to-run-the-tests).

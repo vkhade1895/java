@@ -27,11 +27,43 @@ Then open http://localhost:8080/api/products. Stop the app with Ctrl+C.
 - The data is saved in `~/h2/java-samples.mv.db` in your home folder, so it is still there after a restart. Delete that file to start again.
 - All the endpoints, with curl examples, are in [SpringBootQuestions.md](src/main/resources/SpringBootQuestions.md#the-example-app).
 
-Run the tests (in `src/test/java`) with:
+## Swagger (API docs)
+
+With the app running, open http://localhost:8080/swagger-ui.html to read and try every endpoint. The spec is at http://localhost:8080/v3/api-docs. A copy is saved in [openapi.yaml](openapi.yaml), and `mvn verify` saves it again each time.
+
+## How to run the tests
+
+Run these in the `Java8Samples` folder. In IntelliJ you can also open a test class (like `ProductApiIT` or `CucumberIT`) and click the green Run arrow.
+
+1. The fast tests (unit and slice tests: the classes that end in `Test`):
 
 ```bash
 mvn test
 ```
+
+2. All the tests: the fast tests, the integration tests and the BDD tests:
+
+```bash
+mvn verify
+```
+
+3. Only the integration tests (`ProductApiIT`, `CategoryApiIT` and `HelloAndApiDocsIT`). The fast tests run first:
+
+```bash
+mvn verify -Dit.test='*Api*IT'
+```
+
+4. Only the BDD tests (the `.feature` files in `src/test/resources/features`). The fast tests run first:
+
+```bash
+mvn verify -Dit.test=CucumberIT
+```
+
+The BDD report is saved in `target/cucumber-report.html`: open it in a browser.
+
+- **Unit and slice tests** check one class, or one layer, with mocks or an in-memory database.
+- **Integration tests** start the real app with an in-memory database and send real HTTP requests to every endpoint, for every success and error answer.
+- **BDD tests** check the same things, written as plain-English examples (Given / When / Then) that anyone can read.
 
 ## Packages
 
@@ -48,7 +80,7 @@ mvn test
 | [`concurrency`](#concurrency) | Threads: CompletableFuture, virtual threads, locks and deadlock, wait and notify, latches and barriers (8 classes) |
 | [`exceptions`](#exceptions) | try / catch / finally, try-with-resources and custom exceptions (2 classes) |
 | [`design`](#design) | SOLID principles, and the Singleton and Builder patterns (3 classes) |
-| [`springboot`](#springboot) | A small Spring Boot 4.2 app: a products REST API with JPA relationships, an H2 database saved in a file, validation, error handling and the @Transactional traps (25 classes) |
+| [`springboot`](#springboot) | A small Spring Boot 4.2 app: a products REST API with JPA relationships, an H2 database saved in a file, validation, error handling, Swagger docs and the @Transactional traps (26 classes) |
 | [`model`](#model) | Shared records used by the employee examples (2 classes) |
 
 ## All classes
@@ -201,10 +233,11 @@ mvn test
 |---|---|---|---|---|
 | [JavaSamplesApplication](src/main/java/springboot/JavaSamplesApplication.java) | The starting point of a small Spring Boot web app: a products REST API with an H2 database. Run it, then open http://localhost:8080/api/products in a browser. | Spring Boot, @SpringBootApplication, SpringApplication.run, auto-configuration, component scan, @ConfigurationPropertiesScan, embedded Tomcat | 2026-11-25 | - |
 | [config.AppProperties](src/main/java/springboot/config/AppProperties.java) | Our own settings from application.yml (everything under "app"), as one typed object that is checked when the app starts. | @ConfigurationProperties, @Validated, record, type-safe configuration, relaxed binding, fail fast | 2026-11-26 | - |
+| [config.OpenApiConfig](src/main/java/springboot/config/OpenApiConfig.java) | The title and description of the API in the Swagger (OpenAPI) spec. springdoc builds the rest of the spec by reading the controllers. | OpenAPI, Swagger, springdoc, @OpenAPIDefinition, @Info, API documentation | 2026-11-30 | - |
 | [config.SampleDataConfig](src/main/java/springboot/config/SampleDataConfig.java) | Adds a few categories, products and tags when the app starts in the dev profile, so the API has data to show. It adds them only once, because the database is a file. | @Configuration, @Bean, @Profile, CommandLineRunner, sample data | 2026-11-26 | - |
-| [controller.CategoryController](src/main/java/springboot/controller/CategoryController.java) | The categories REST API: list the categories, create one, and list the products of one category (a nested URL). | @RestController, @RequestMapping, @GetMapping, @PostMapping, @PathVariable, nested resource, 201 Created, 409 Conflict | 2026-11-26 | - |
+| [controller.CategoryController](src/main/java/springboot/controller/CategoryController.java) | The categories REST API: list the categories, create one, and list the products of one category (a nested URL). | @RestController, @RequestMapping, @GetMapping, @PostMapping, @PathVariable, nested resource, 201 Created, 409 Conflict, OpenAPI with @Tag and @Operation | 2026-11-26 | - |
 | [controller.HelloController](src/main/java/springboot/controller/HelloController.java) | A small REST endpoint to see the app working: GET /hello returns a welcome message from the configuration. It reads one setting with @Value and the others with @ConfigurationProperties. | @RestController, @GetMapping, @Value, @ConfigurationProperties, constructor injection, profiles | 2026-11-25 | - |
-| [controller.ProductController](src/main/java/springboot/controller/ProductController.java) | The products REST API: create, read, update and delete (CRUD), each with the right HTTP method and status code. | @RestController, @RequestMapping, @GetMapping, @PostMapping, @PutMapping, PATCH with @PatchMapping, DELETE with @DeleteMapping, @PathVariable, @RequestParam, @RequestBody, validation with @Valid, ResponseEntity, @ResponseStatus, 201 Created, Location header, 204 No Content | 2026-11-26 | - |
+| [controller.ProductController](src/main/java/springboot/controller/ProductController.java) | The products REST API: create, read, update and delete (CRUD), each with the right HTTP method and status code. | @RestController, @RequestMapping, @GetMapping, @PostMapping, @PutMapping, PATCH with @PatchMapping, DELETE with @DeleteMapping, @PathVariable, @RequestParam, @RequestBody, validation with @Valid, ResponseEntity, @ResponseStatus, 201 Created, Location header, 204 No Content, OpenAPI with @Tag, @Operation and @ApiResponse | 2026-11-26 | - |
 | [dto.CategoryRequest](src/main/java/springboot/dto/CategoryRequest.java) | The JSON body to create a category. | DTO, record, @NotBlank, @Size | 2026-11-26 | - |
 | [dto.CategoryResponse](src/main/java/springboot/dto/CategoryResponse.java) | The JSON the API sends back for a category, with how many products it has. CategoryRepository builds it straight from a JPQL query. | DTO, record, JPQL constructor expression, projection | 2026-11-26 | - |
 | [dto.PriceUpdateRequest](src/main/java/springboot/dto/PriceUpdateRequest.java) | The JSON body for PATCH /api/products/{id}/price: change only the price. | DTO, PATCH, partial update, Bean Validation | 2026-11-26 | - |

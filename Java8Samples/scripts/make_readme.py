@@ -26,7 +26,7 @@ PACKAGES = [
     ("concurrency", "Threads: CompletableFuture, virtual threads, locks and deadlock, wait and notify, latches and barriers"),
     ("exceptions", "try / catch / finally, try-with-resources and custom exceptions"),
     ("design", "SOLID principles, and the Singleton and Builder patterns"),
-    ("springboot", "A small Spring Boot 4.2 app: a products REST API with JPA relationships, an H2 database saved in a file, validation, error handling and the @Transactional traps"),
+    ("springboot", "A small Spring Boot 4.2 app: a products REST API with JPA relationships, an H2 database saved in a file, validation, error handling, Swagger docs and the @Transactional traps"),
     ("model", "Shared records used by the employee examples"),
 ]
 
@@ -110,8 +110,29 @@ out.append("- The data is saved in `~/h2/java-samples.mv.db` in your home folder
            "restart. Delete that file to start again.")
 out.append("- All the endpoints, with curl examples, are in "
            "[SpringBootQuestions.md](src/main/resources/SpringBootQuestions.md#the-example-app).\n")
-out.append("Run the tests (in `src/test/java`) with:\n")
+out.append("## Swagger (API docs)\n")
+out.append("With the app running, open http://localhost:8080/swagger-ui.html to read and try every endpoint. "
+           "The spec is at http://localhost:8080/v3/api-docs. A copy is saved in [openapi.yaml](openapi.yaml), "
+           "and `mvn verify` saves it again each time.\n")
+out.append("## How to run the tests\n")
+out.append("Run these in the `Java8Samples` folder. In IntelliJ you can also open a test class "
+           "(like `ProductApiIT` or `CucumberIT`) and click the green Run arrow.\n")
+out.append("1. The fast tests (unit and slice tests: the classes that end in `Test`):\n")
 out.append("```bash\nmvn test\n```\n")
+out.append("2. All the tests: the fast tests, the integration tests and the BDD tests:\n")
+out.append("```bash\nmvn verify\n```\n")
+out.append("3. Only the integration tests (`ProductApiIT`, `CategoryApiIT` and `HelloAndApiDocsIT`). "
+           "The fast tests run first:\n")
+out.append("```bash\nmvn verify -Dit.test='*Api*IT'\n```\n")
+out.append("4. Only the BDD tests (the `.feature` files in `src/test/resources/features`). "
+           "The fast tests run first:\n")
+out.append("```bash\nmvn verify -Dit.test=CucumberIT\n```\n")
+out.append("The BDD report is saved in `target/cucumber-report.html`: open it in a browser.\n")
+out.append("- **Unit and slice tests** check one class, or one layer, with mocks or an in-memory database.")
+out.append("- **Integration tests** start the real app with an in-memory database and send real HTTP "
+           "requests to every endpoint, for every success and error answer.")
+out.append("- **BDD tests** check the same things, written as plain-English examples "
+           "(Given / When / Then) that anyone can read.\n")
 out.append("## Packages\n")
 out.append("| Package | What's inside |")
 out.append("|---|---|")

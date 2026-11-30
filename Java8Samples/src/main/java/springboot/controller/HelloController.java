@@ -1,5 +1,7 @@
 package springboot.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -14,6 +16,7 @@ import springboot.config.AppProperties;
  *
  * <p>First written: 2026-11-25.
  */
+@Tag(name = "Hello", description = "Check that the app is running")
 @RestController
 public class HelloController {
 
@@ -34,6 +37,7 @@ public class HelloController {
 
     // @RestController = @Controller + @ResponseBody: what the method returns is sent back as
     // the response body (here, plain text). It is not the name of a web page.
+    @Operation(summary = "A welcome message from the configuration")
     @GetMapping("/hello")
     public String hello() {
         // The dev profile (application-dev.yml) changes the message, so you can see which

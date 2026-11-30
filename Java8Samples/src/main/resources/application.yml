@@ -26,6 +26,10 @@ spring:
     # The service turns entities into DTOs inside its transaction instead.
     open-in-view: false
 
+# Swagger (springdoc): say that answers are JSON. Without it the spec says "*/*" (anything).
+springdoc:
+  default-produces-media-type: application/json
+
 # Our own settings. AppProperties reads everything under "app" (@ConfigurationProperties).
 app:
   welcome-message: Hello from Spring Boot!

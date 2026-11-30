@@ -1,9 +1,16 @@
 package springboot.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,7 +36,7 @@ import springboot.service.ProductService;
  * <p>Keywords: @RestController, @RequestMapping, @GetMapping, @PostMapping, @PutMapping, PATCH
  * with @PatchMapping, DELETE with @DeleteMapping, @PathVariable, @RequestParam, @RequestBody,
  * validation with @Valid, ResponseEntity, @ResponseStatus, 201 Created, Location header,
- * 204 No Content.
+ * 204 No Content, OpenAPI with @Tag, @Operation and @ApiResponse.
  *
  * <p>First written: 2026-11-26.
  */
@@ -43,9 +50,16 @@ import springboot.service.ProductService;
 //   PUT    /api/products/1            200  replaces the whole product
 //   PATCH  /api/products/1/price      200  changes only the price
 //   DELETE /api/products/1            204  no body
+//
+// @Tag, @Operation and @ApiResponse only describe the endpoints in the Swagger spec. They don't
+// change what the code does.
+@Tag(name = "Products", description = "Create, read, update and delete products")
 @RestController
 @RequestMapping("/api/products")   // the first part of the URL for every method below
 public class ProductController {
+
+    // Error answers come from GlobalExceptionHandler in the ProblemDetail format
+    private static final String PROBLEM_JSON = "application/problem+json";
 
     private final ProductService productService;
 
@@ -55,13 +69,21 @@ public class ProductController {
 
     // @RequestParam reads ?name=... from the URL. required = false: it can be left out.
     // Returning an object means 200 OK, with the object turned into JSON.
+    @Operation(summary = "List all products, or search them by name")
     @GetMapping
-    public List<ProductResponse> getAll(@RequestParam(required = false) String name) {
+    public List<ProductResponse> getAll(
+            @Parameter(description = "Part of the name, in any case, like 'lap'")
+            @RequestParam(required = false) String name) {
         return productService.findAll(name);
     }
 
     // @PathVariable reads {id} from the path. A missing product throws
     // ResourceNotFoundException, and GlobalExceptionHandler answers 404.
+    @Operation(summary = "Get one product")
+    @ApiResponse(responseCode = "200", description = "The product")
+    @ApiResponse(responseCode = "404", description = "No product with this id",
+            content = @Content(mediaType = PROBLEM_JSON,
+                    schema = @Schema(implementation = ProblemDetail.class)))
     @GetMapping("/{id}")
     public ProductResponse getById(@PathVariable Long id) {
         return productService.findById(id);
@@ -71,6 +93,14 @@ public class ProductController {
     // if one is broken, the method doesn't run and the answer is 400.
     // ResponseEntity lets us choose the status (201 Created) and add the Location header with
     // the URL of the new product.
+    @Operation(summary = "Create a product")
+    @ApiResponse(responseCode = "201", description = "Created. The Location header has its URL")
+    @ApiResponse(responseCode = "400", description = "The body breaks a rule, or isn't JSON",
+            content = @Content(mediaType = PROBLEM_JSON,
+                    schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "404", description = "No category with this categoryId",
+            content = @Content(mediaType = PROBLEM_JSON,
+                    schema = @Schema(implementation = ProblemDetail.class)))
     @PostMapping
     public ResponseEntity<ProductResponse> create(@Valid @RequestBody ProductRequest request) {
         ProductResponse created = productService.create(request);
@@ -82,6 +112,14 @@ public class ProductController {
     }
 
     // PUT replaces the whole product, so the body must have every required field
+    @Operation(summary = "Replace a whole product")
+    @ApiResponse(responseCode = "200", description = "The updated product")
+    @ApiResponse(responseCode = "400", description = "The body breaks a rule, or isn't JSON",
+            content = @Content(mediaType = PROBLEM_JSON,
+                    schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "404", description = "No product or no category with this id",
+            content = @Content(mediaType = PROBLEM_JSON,
+                    schema = @Schema(implementation = ProblemDetail.class)))
     @PutMapping("/{id}")
     public ProductResponse update(@PathVariable Long id,
                                   @Valid @RequestBody ProductRequest request) {
@@ -89,6 +127,14 @@ public class ProductController {
     }
 
     // PATCH changes part of the product: here only the price
+    @Operation(summary = "Change only the price of a product")
+    @ApiResponse(responseCode = "200", description = "The updated product")
+    @ApiResponse(responseCode = "400", description = "The price is missing, 0 or less",
+            content = @Content(mediaType = PROBLEM_JSON,
+                    schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "404", description = "No product with this id",
+            content = @Content(mediaType = PROBLEM_JSON,
+                    schema = @Schema(implementation = ProblemDetail.class)))
     @PatchMapping("/{id}/price")
     public ProductResponse updatePrice(@PathVariable Long id,
                                        @Valid @RequestBody PriceUpdateRequest request) {
@@ -96,6 +142,11 @@ public class ProductController {
     }
 
     // @ResponseStatus sets the status when the method returns normally: 204 No Content
+    @Operation(summary = "Delete a product")
+    @ApiResponse(responseCode = "204", description = "Deleted")
+    @ApiResponse(responseCode = "404", description = "No product with this id",
+            content = @Content(mediaType = PROBLEM_JSON,
+                    schema = @Schema(implementation = ProblemDetail.class)))
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {

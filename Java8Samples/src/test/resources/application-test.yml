@@ -1,0 +1,11 @@
+# Settings for the "test" profile, used by the integration tests (*IT) and the BDD tests.
+# They are added on top of src/main/resources/application.yml.
+spring:
+  datasource:
+    # An in-memory database: empty when the tests start and gone when they end, so the tests
+    # never touch the data file in your home folder.
+    url: jdbc:h2:mem:testdb
+  jpa:
+    hibernate:
+      # Create the tables at the start and drop them at the end
+      ddl-auto: create-drop

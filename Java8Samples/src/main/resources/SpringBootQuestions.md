@@ -13,6 +13,7 @@ Short answers to common Spring Boot interview questions. Most answers point to t
 - [Part 8: Security basics](#part-8-security-basics)
 - [Part 9: Actuator and calling other services](#part-9-actuator-and-calling-other-services)
 - [Part 10: What changed in Spring Boot 4](#part-10-what-changed-in-spring-boot-4)
+- [Part 11: Integration tests, BDD and Swagger](#part-11-integration-tests-bdd-and-swagger)
 
 ---
 
@@ -56,7 +57,8 @@ mvn spring-boot:run
 - The dev profile is on by default. It adds sample data the first time, prints the SQL and turns on the H2 console.
 - The data is saved in the file `~/h2/java-samples.mv.db` in your home folder, so it is still there after a restart. Stop the app and delete that file to start again.
 - H2 console: open http://localhost:8080/h2-console and log in with JDBC URL `jdbc:h2:file:~/h2/java-samples`, user name `sa` and no password. You can see the tables, the foreign keys and the join table.
-- Run the tests with `mvn test`. They use an in-memory database, so they never touch your file.
+- Swagger UI: open http://localhost:8080/swagger-ui.html to read and try every endpoint.
+- Run the tests with `mvn test` (fast tests) or `mvn verify` (also the integration and BDD tests). They use an in-memory database, so they never touch your file. All the test commands are in the [README](../../../README.md#how-to-run-the-tests).
 
 **The endpoints:**
 
@@ -72,6 +74,8 @@ mvn spring-boot:run
 | `GET /api/categories` | 200: every category with its number of products |
 | `POST /api/categories` | 201, or 409 if the name is already used |
 | `GET /api/categories/1/products` | 200: the products of category 1, or 404 |
+| `GET /swagger-ui.html` | The Swagger UI |
+| `GET /v3/api-docs` | The OpenAPI spec as JSON (`/v3/api-docs.yaml` for YAML) |
 
 Try them with curl:
 
@@ -181,6 +185,20 @@ curl -i -X DELETE http://localhost:8080/api/products/1
 | `@SpringBootTest` | Start the whole app | TransactionTrapsTest |
 | `@AutoConfigureTestDatabase` | Use an in-memory database in place of the real one | TransactionTrapsTest |
 | `@ActiveProfiles` | Choose the profiles for the test | TransactionTrapsTest |
+| `@SpringBootTest(webEnvironment = RANDOM_PORT)` + `@LocalServerPort` | Start the real server on a free port, and get that port | IntegrationTestBase |
+| `@CucumberContextConfiguration` | Tells Cucumber how to start Spring | CucumberSpringConfiguration |
+| `@Given`, `@When`, `@Then`, `@Before` | Cucumber step definitions, and a hook that runs before each scenario | ApiSteps |
+| `@Suite` + `@IncludeEngines("cucumber")` | Run the .feature files from JUnit | CucumberIT |
+
+**Swagger (OpenAPI)**
+
+| Annotation | What it does | Where to see it |
+|---|---|---|
+| `@OpenAPIDefinition` | The title, version and server of the API | OpenApiConfig |
+| `@Tag` | A group of endpoints in the Swagger UI | ProductController |
+| `@Operation` | A one-line summary of an endpoint | ProductController |
+| `@ApiResponse` | One possible answer: its status code, description and body | ProductController |
+| `@Parameter` | Describes a request parameter | ProductController.getAll |
 
 ---
 
@@ -541,6 +559,8 @@ More: [Questions.md](Questions.md) #14.
 | Web slice | `@WebMvcTest` | Controllers, advice, JSON, validation | [ProductControllerTest](../../test/java/springboot/controller/ProductControllerTest.java) |
 | JPA slice | `@DataJpaTest` | Entities, repositories, in-memory database | [ProductRepositoryTest](../../test/java/springboot/repository/ProductRepositoryTest.java) |
 | Full | `@SpringBootTest` | The whole app | [TransactionTrapsTest](../../test/java/springboot/service/TransactionTrapsTest.java) |
+| Integration | `@SpringBootTest(webEnvironment = RANDOM_PORT)` | The whole app on a real port, called over HTTP | [ProductApiIT](../../test/java/springboot/it/ProductApiIT.java) |
+| BDD | Cucumber, with `.feature` files | The whole app on a real port, called over HTTP | [products.feature](../../test/resources/features/products.feature) |
 
 A slice test starts only part of the app, so it is faster than `@SpringBootTest` and fails for clearer reasons.
 
@@ -631,3 +651,32 @@ The app has no security yet. These are the answers to know.
 - **API versioning:** `@GetMapping(path = "/products", version = "2")`. The `spring.mvc.apiversion.use.*` settings choose where the client sends the version, for example a header.
 - **Null safety** with JSpecify annotations (`@Nullable`, `@NullMarked`) across Spring.
 - **Undertow is no longer supported** as the embedded server. Tomcat and Jetty are.
+
+---
+
+## Part 11: Integration tests, BDD and Swagger
+
+### 46. What is the difference between unit, integration and BDD tests?
+
+**Answer:**
+- **Unit test:** checks one class on its own, with mocks for everything it uses. Very fast. See [ProductServiceTest](../../test/java/springboot/service/ProductServiceTest.java).
+- **Integration test (IT):** checks that the parts work together for real: HTTP → controller → service → repository → database, and back as JSON. Slower, but it finds the bugs between the parts: wrong URLs, JSON names, status codes, queries. See [ProductApiIT](../../test/java/springboot/it/ProductApiIT.java), which checks every endpoint and every error answer.
+- **BDD test:** a test written as an example in plain English, with Given / When / Then, so testers and business people can read it and agree on it. Cucumber runs it. See [products.feature](../../test/resources/features/products.feature).
+- By convention, integration test classes end in `IT`. The Maven Failsafe plugin runs them in `mvn verify`; the Surefire plugin runs the classes that end in `Test` in `mvn test`.
+
+### 47. How does Cucumber work?
+
+**Answer:**
+- A `.feature` file has scenarios written in **Gherkin**: `Given` (the starting data), `When` (the action), `Then` (the expected result). `Background` runs before every scenario in the file, and a `Scenario Outline` runs once for each row of its `Examples` table.
+- Each line is matched to a Java method, a **step definition**, by its text: `@When("I send {word} {string}")` matches `When I send GET "/api/products"`. `{word}`, `{string}` and `{int}` are the parts that change.
+- `cucumber-spring` starts Spring once (see [CucumberSpringConfiguration](../../test/java/springboot/bdd/CucumberSpringConfiguration.java)) and creates a new step object for each scenario, so scenarios don't share data.
+- Keep the steps general and reusable, like the ones in [ApiSteps](../../test/java/springboot/bdd/ApiSteps.java): then a new scenario needs no new Java code.
+
+### 48. What are OpenAPI and Swagger?
+
+**Answer:**
+- **OpenAPI** is the standard format (YAML or JSON) that describes a REST API: every URL, method, parameter, request body, answer and status code. **Swagger** is the older name, and the name of the tools around it, like the Swagger UI.
+- **Code first** (this app): springdoc reads the controllers and writes the spec at startup. `@Tag`, `@Operation` and `@ApiResponse` add descriptions. **Spec first:** you write the spec, then generate the code from it.
+- **Why:** other teams can read the API, try it in the Swagger UI, and generate a client from the spec. The spec is saved in [openapi.yaml](../../../openapi.yaml).
+- Turn the Swagger UI off in production if the API is private: `springdoc.swagger-ui.enabled=false`.
+
