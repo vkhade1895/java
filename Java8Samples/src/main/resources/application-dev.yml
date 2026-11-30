@@ -1,0 +1,16 @@
+# Dev-only settings. They are added on top of application.yml when the dev profile is active.
+spring:
+  jpa:
+    # Print every SQL statement, so you can see the joins, the join table and the updates.
+    show-sql: true
+
+  h2:
+    console:
+      # The H2 web console: http://localhost:8080/h2-console
+      # Log in with JDBC URL jdbc:h2:file:~/h2/java-samples, user name sa and no password.
+      # Only for your own computer: never turn it on in production.
+      enabled: true
+
+# Overrides app.welcome-message from application.yml: the profile file wins.
+app:
+  welcome-message: Hello from the dev profile!

@@ -2,7 +2,7 @@
 
 Small Java 21 programs for interview practice. Each class covers one concept or one coding problem, and most have a `main` method you can run.
 
-- Study notes: [InterviewQuestions.md](src/main/resources/InterviewQuestions.md), [Questions.md](src/main/resources/Questions.md) (concepts and system design) and [JavaVersions.md](src/main/resources/JavaVersions.md) (Java 8 vs 11 vs 17 vs 21 vs 25).
+- Study notes: [InterviewQuestions.md](src/main/resources/InterviewQuestions.md), [Questions.md](src/main/resources/Questions.md) (concepts and system design), [JavaVersions.md](src/main/resources/JavaVersions.md) (Java 8 vs 11 vs 17 vs 21 vs 25), [SpringBootQuestions.md](src/main/resources/SpringBootQuestions.md) (Spring Boot, and a guide to the example app) and [Databases.md](src/main/resources/Databases.md) (SQL queries and database concepts).
 - Every class starts with a short comment: what it does, **Keywords** to search for, and **First written** (the date of the first git commit that contains the code).
 - The tables below are built from those comments. "Old name" is where the code lived before the clean-up on 2026-11-23.
 
@@ -21,7 +21,17 @@ To start the Spring Boot app, run `JavaSamplesApplication` in IntelliJ, or from 
 mvn spring-boot:run
 ```
 
-Then open http://localhost:8080/hello. Stop the app with Ctrl+C.
+Then open http://localhost:8080/api/products. Stop the app with Ctrl+C.
+
+- The dev profile is on by default: it adds sample data the first time, prints the SQL and turns on the H2 console at http://localhost:8080/h2-console.
+- The data is saved in `~/h2/java-samples.mv.db` in your home folder, so it is still there after a restart. Delete that file to start again.
+- All the endpoints, with curl examples, are in [SpringBootQuestions.md](src/main/resources/SpringBootQuestions.md#the-example-app).
+
+Run the tests (in `src/test/java`) with:
+
+```bash
+mvn test
+```
 
 ## Packages
 
@@ -38,7 +48,7 @@ Then open http://localhost:8080/hello. Stop the app with Ctrl+C.
 | [`concurrency`](#concurrency) | Threads: CompletableFuture, virtual threads, locks and deadlock, wait and notify, latches and barriers (8 classes) |
 | [`exceptions`](#exceptions) | try / catch / finally, try-with-resources and custom exceptions (2 classes) |
 | [`design`](#design) | SOLID principles, and the Singleton and Builder patterns (3 classes) |
-| [`springboot`](#springboot) | A small Spring Boot 4.2 web app: the main class and one REST endpoint (2 classes) |
+| [`springboot`](#springboot) | A small Spring Boot 4.2 app: a products REST API with JPA relationships, an H2 database saved in a file, validation, error handling and the @Transactional traps (25 classes) |
 | [`model`](#model) | Shared records used by the employee examples (2 classes) |
 
 ## All classes
@@ -189,8 +199,31 @@ Then open http://localhost:8080/hello. Stop the app with Ctrl+C.
 
 | Class | What it shows | Keywords | First written | Old name |
 |---|---|---|---|---|
-| [HelloController](src/main/java/springboot/HelloController.java) | A small REST endpoint to see the Spring Boot app working: GET /hello returns a short text. | @RestController, @GetMapping, REST endpoint, Spring MVC | 2026-11-25 | - |
-| [JavaSamplesApplication](src/main/java/springboot/JavaSamplesApplication.java) | The starting point of a small Spring Boot web app. Run it, then open http://localhost:8080/hello in a browser. | Spring Boot, @SpringBootApplication, SpringApplication.run, auto-configuration, component scan, embedded Tomcat | 2026-11-25 | - |
+| [JavaSamplesApplication](src/main/java/springboot/JavaSamplesApplication.java) | The starting point of a small Spring Boot web app: a products REST API with an H2 database. Run it, then open http://localhost:8080/api/products in a browser. | Spring Boot, @SpringBootApplication, SpringApplication.run, auto-configuration, component scan, @ConfigurationPropertiesScan, embedded Tomcat | 2026-11-25 | - |
+| [config.AppProperties](src/main/java/springboot/config/AppProperties.java) | Our own settings from application.yml (everything under "app"), as one typed object that is checked when the app starts. | @ConfigurationProperties, @Validated, record, type-safe configuration, relaxed binding, fail fast | 2026-11-26 | - |
+| [config.SampleDataConfig](src/main/java/springboot/config/SampleDataConfig.java) | Adds a few categories, products and tags when the app starts in the dev profile, so the API has data to show. It adds them only once, because the database is a file. | @Configuration, @Bean, @Profile, CommandLineRunner, sample data | 2026-11-26 | - |
+| [controller.CategoryController](src/main/java/springboot/controller/CategoryController.java) | The categories REST API: list the categories, create one, and list the products of one category (a nested URL). | @RestController, @RequestMapping, @GetMapping, @PostMapping, @PathVariable, nested resource, 201 Created, 409 Conflict | 2026-11-26 | - |
+| [controller.HelloController](src/main/java/springboot/controller/HelloController.java) | A small REST endpoint to see the app working: GET /hello returns a welcome message from the configuration. It reads one setting with @Value and the others with @ConfigurationProperties. | @RestController, @GetMapping, @Value, @ConfigurationProperties, constructor injection, profiles | 2026-11-25 | - |
+| [controller.ProductController](src/main/java/springboot/controller/ProductController.java) | The products REST API: create, read, update and delete (CRUD), each with the right HTTP method and status code. | @RestController, @RequestMapping, @GetMapping, @PostMapping, @PutMapping, PATCH with @PatchMapping, DELETE with @DeleteMapping, @PathVariable, @RequestParam, @RequestBody, validation with @Valid, ResponseEntity, @ResponseStatus, 201 Created, Location header, 204 No Content | 2026-11-26 | - |
+| [dto.CategoryRequest](src/main/java/springboot/dto/CategoryRequest.java) | The JSON body to create a category. | DTO, record, @NotBlank, @Size | 2026-11-26 | - |
+| [dto.CategoryResponse](src/main/java/springboot/dto/CategoryResponse.java) | The JSON the API sends back for a category, with how many products it has. CategoryRepository builds it straight from a JPQL query. | DTO, record, JPQL constructor expression, projection | 2026-11-26 | - |
+| [dto.PriceUpdateRequest](src/main/java/springboot/dto/PriceUpdateRequest.java) | The JSON body for PATCH /api/products/{id}/price: change only the price. | DTO, PATCH, partial update, Bean Validation | 2026-11-26 | - |
+| [dto.ProductRequest](src/main/java/springboot/dto/ProductRequest.java) | The JSON body to create (POST) or replace (PUT) a product, with the rules each field must follow. The controller checks them with @Valid. | DTO, record, Bean Validation, @NotBlank, @NotNull, @Positive, @PositiveOrZero, size and digit limits with @Size and @Digits, container element constraints | 2026-11-26 | - |
+| [dto.ProductResponse](src/main/java/springboot/dto/ProductResponse.java) | The JSON the API sends back for a product. Built from the entity inside the service's transaction, so the lazy fields can still be loaded. | DTO, record, static factory method, entity to DTO mapping | 2026-11-26 | - |
+| [entity.Category](src/main/java/springboot/entity/Category.java) | A product category, like "Books". One category has many products: the one-to-many side of the two-way (bidirectional) relationship with Product. | @Entity, @Table, @Id, @GeneratedValue, @Column, @OneToMany, mappedBy, inverse side, bidirectional relationship, helper method | 2026-11-26 | - |
+| [entity.Product](src/main/java/springboot/entity/Product.java) | A product, and the owning side of all three relationships: many-to-one with Category, one-to-one with ProductDetails, and many-to-many with Tag. | @Entity, @ManyToOne, @OneToOne, @ManyToMany, @JoinColumn, @JoinTable, owning side, foreign key, FetchType.LAZY, cascade, orphanRemoval, optimistic locking, @Version, enums with @Enumerated, @PrePersist, @PreUpdate, @Index | 2026-11-26 | - |
+| [entity.ProductDetails](src/main/java/springboot/entity/ProductDetails.java) | Extra information about one product, kept in its own table. Product points to it with a one-to-one relationship. | @Entity, @OneToOne target, one-way (unidirectional) relationship, separate table for optional or large data | 2026-11-26 | - |
+| [entity.ProductStatus](src/main/java/springboot/entity/ProductStatus.java) | The state of a product. Product saves it as text ("ACTIVE") with `@Enumerated(EnumType.STRING)`. | enum, @Enumerated, EnumType.STRING vs EnumType.ORDINAL | 2026-11-26 | - |
+| [entity.Tag](src/main/java/springboot/entity/Tag.java) | A label like "sale" or "bestseller". A product has many tags and a tag is on many products: the inverse side of the many-to-many relationship with Product. | @ManyToMany, mappedBy, inverse side, join table, equals and hashCode for entities, business key | 2026-11-26 | - |
+| [exception.DuplicateResourceException](src/main/java/springboot/exception/DuplicateResourceException.java) | Thrown when a new item would break a unique rule, like a second category called "Books". GlobalExceptionHandler turns it into a "409 Conflict" answer. | custom exception, unchecked exception, 409 Conflict, unique constraint | 2026-11-26 | - |
+| [exception.GlobalExceptionHandler](src/main/java/springboot/exception/GlobalExceptionHandler.java) | One place that turns exceptions from every controller into clean error answers in the standard ProblemDetail format (RFC 9457), with the right status code. | @RestControllerAdvice, @ExceptionHandler, ProblemDetail, RFC 9457, ResponseEntityExceptionHandler, MethodArgumentNotValidException, 400, 404, 409, 500 | 2026-11-26 | - |
+| [exception.ResourceNotFoundException](src/main/java/springboot/exception/ResourceNotFoundException.java) | Thrown when a product or category with the given id doesn't exist. GlobalExceptionHandler turns it into a "404 Not Found" answer. | custom exception, unchecked exception, RuntimeException, 404 Not Found | 2026-11-26 | - |
+| [repository.CategoryRepository](src/main/java/springboot/repository/CategoryRepository.java) | Database access for categories. Spring Data JPA writes the class behind this interface, so there is no implementation to write. | JpaRepository, derived query, existsBy, @Query, JPQL, LEFT JOIN, GROUP BY, constructor expression (DTO projection) | 2026-11-26 | - |
+| [repository.ProductRepository](src/main/java/springboot/repository/ProductRepository.java) | Database access for products, with two ways to avoid the N+1 problem: @EntityGraph and JOIN FETCH. | JpaRepository, derived query, @EntityGraph, @Query, JOIN FETCH, @Param, N+1 problem | 2026-11-26 | - |
+| [repository.TagRepository](src/main/java/springboot/repository/TagRepository.java) | Database access for tags. | JpaRepository, derived query, findBy, Optional | 2026-11-26 | - |
+| [service.CategoryService](src/main/java/springboot/service/CategoryService.java) | The business logic for categories: list them with their product counts, and create new ones with unique names. | @Service, @Transactional, readOnly, business rule, 409 Conflict | 2026-11-26 | - |
+| [service.ProductService](src/main/java/springboot/service/ProductService.java) | The business logic for products: read, create, update and delete them in transactions, and turn entities into DTOs. The controller calls it; it calls the repositories. | @Service, @Transactional, readOnly, constructor injection, dirty checking, flush, cascade, entity to DTO, SLF4J logging | 2026-11-26 | - |
+| [service.TransactionTrapsService](src/main/java/springboot/service/TransactionTrapsService.java) | The common @Transactional traps, one small method each. Every method saves a category and then fails; TransactionTrapsTest checks whether the save was kept. Only for study: the REST API doesn't use this class. | @Transactional, rollback, checked vs unchecked exception, rollbackFor, caught exception, self-invocation, Spring proxy | 2026-11-26 | - |
 
 ### model
 
