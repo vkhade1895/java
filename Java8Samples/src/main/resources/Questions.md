@@ -1,4 +1,6 @@
 > Coding questions are not kept in this file: each one is a Java class in the project, with comments explaining it. [README.md](../../../README.md) lists them all.
+>
+> More notes: [SpringBootQuestions.md](SpringBootQuestions.md) (Spring Boot, with the example app) and [Databases.md](Databases.md) (SQL queries and database concepts).
 
 # Part 1: Advanced Java & Backend Concepts (8–10 Years Experience)
 

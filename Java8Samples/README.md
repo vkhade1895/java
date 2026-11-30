@@ -4,7 +4,7 @@ Small Java 21 programs for interview practice. Each class covers one concept or 
 
 - Study notes: [InterviewQuestions.md](src/main/resources/InterviewQuestions.md), [Questions.md](src/main/resources/Questions.md) (concepts and system design), [JavaVersions.md](src/main/resources/JavaVersions.md) (Java 8 vs 11 vs 17 vs 21 vs 25), [SpringBootQuestions.md](src/main/resources/SpringBootQuestions.md) (Spring Boot, and a guide to the example app) and [Databases.md](src/main/resources/Databases.md) (SQL queries and database concepts).
 - Every class starts with a short comment: what it does, **Keywords** to search for, and **First written** (the date of the first git commit that contains the code).
-- The tables below are built from those comments. "Old name" is where the code lived before the clean-up on 2026-11-23.
+- The tables below are built from those comments. "Old name" is where the code lived before the clean-up on 2026-11-23. After you add a class, rebuild them with `python3 scripts/make_readme.py` (run it in the `Java8Samples` folder).
 
 ## How to run
 

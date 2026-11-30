@@ -1,9 +1,34 @@
-# Roadmap
+# Roadmap (TODO list)
 
 What to add next, so this project answers the Java, Spring Boot and technical interview questions asked most. Same style as now: one concept or one problem per class with a `main` you can run, and short answers in the notes files.
 
+Last updated: 30 Nov 2026.
+
+## Status
+
+| # | Section | Status |
+|---|---|---|
+| 1 | Core Java | To do |
+| 2 | Design patterns and low-level design | To do |
+| 3 | Coding problems | To do |
+| 4 | Spring Boot | **Done** |
+| 5 | Databases and SQL | **Done** |
+| 6 | Backend and system design | To do |
+| 7 | Small fixes | **Done** |
+
+## Next steps, in this order
+
+1. **Core Java** (section 1): the topics asked in almost every Java interview.
+2. **Design patterns** (section 2).
+3. **Coding problems** (section 3).
+4. **Backend and system design** (section 6).
+
+Rules for every step:
+
 - New answers link to existing ones instead of repeating them.
 - New numbers carry on from the last ones: Q98, C79, A29 and S7.
+
+---
 
 ## 1. Core Java
 
@@ -48,32 +73,7 @@ One class per problem, plus a C entry in InterviewQuestions.md Part 2 under a he
 7. Linked lists, trees and stacks: merge two sorted lists, find where a loop starts, a tree's diameter, invert a tree, `datastructures/NextGreaterElement` and `arrays/RotateMatrix`.
 8. Graphs, in a new `graphs` package: `graphs/NumberOfIslands` and `graphs/CourseSchedule`.
 9. Backtracking: `arrays/Subsets` and `strings/StringPermutations`.
-10. Add the time and space (Big-O) to every solution. Most solutions don't have it yet.
-
-## 4. Spring Boot
-
-Code goes in the `springboot` package. Answers go in a new `SpringBootQuestions.md`.
-
-1. Configuration: `application.yml`, a dev profile and `@ConfigurationProperties`.
-2. A `Product` entity with Spring Data JPA and an in-memory H2 database (add `spring-boot-starter-data-jpa` and `h2`).
-3. A CRUD REST controller with the right status codes: 200, 201, 204, 400 and 404.
-4. Input validation and one global error handler with `@RestControllerAdvice` (add `spring-boot-starter-validation`).
-5. Tests with `@WebMvcTest`, `@DataJpaTest` and Mockito (add `spring-boot-starter-webmvc-test` and `spring-boot-starter-data-jpa-test`).
-6. The `@Transactional` traps: a call from the same class, a checked exception, and an exception caught inside the method.
-7. Answers: IoC and DI, bean lifecycle and scopes, `@Component` vs `@Bean`, `@Qualifier` vs `@Primary`, and circular dependencies.
-8. Answers: how a request flows through Spring MVC, filters vs interceptors, PUT vs PATCH, and REST status codes.
-9. Answers: JPA vs Hibernate, lazy vs eager loading, the N+1 problem, and dirty checking.
-10. Answers: authentication vs authorization, 401 vs 403, and JWT and OAuth2 basics.
-11. Answers: Actuator, and calling other services (RestClient, timeouts and retry).
-12. Answers: what changed in Spring Boot 4: `spring-boot-starter-webmvc`, `@MockitoBean` instead of `@MockBean`, `RestClient` instead of `RestTemplate`, Jackson 3, and `@Retryable` built into Spring.
-
-## 5. Databases and SQL
-
-Answers go in a new `Databases.md`.
-
-1. SQL queries: joins, GROUP BY and HAVING, the Nth highest salary, the top earner in each department, and finding duplicates.
-2. SQL short answers: WHERE vs HAVING, UNION vs UNION ALL, DELETE vs TRUNCATE vs DROP, and NOT IN vs NOT EXISTS.
-3. Database concepts: ACID, indexes, fixing a slow query, connection pools, replication, sharding, and SQL vs NoSQL.
+10. Add the time and space (Big-O) to every solution. 45 of the 57 problem classes don't have it yet.
 
 ## 6. Backend and system design
 
@@ -84,3 +84,25 @@ Long answers go in [Questions.md](Questions.md), with the short version in Inter
 3. Production issues: a slow API, high CPU, OutOfMemoryError, and Docker and Kubernetes basics.
 4. System design basics: how to structure the answer, load balancers, caching, CAP and queues.
 5. Four more designs: ticket booking, checkout with limited stock, a chat app and a news feed.
+
+---
+
+## Done
+
+### 4. Spring Boot (done 26 Nov 2026)
+
+- A small products REST API in the `springboot` package: controller, service, repository, entity, dto, exception and config.
+- All four common database relationships: one-to-many, many-to-one, one-to-one and many-to-many.
+- An H2 database saved in a file, so the data stays after a restart.
+- Validation, one global error handler, the `@Transactional` traps, and 17 tests.
+- Answers and a guide to the app: [SpringBootQuestions.md](SpringBootQuestions.md).
+
+### 5. Databases and SQL (done 26 Nov 2026)
+
+- 14 classic SQL queries with their results, SQL short answers, and database concepts: [Databases.md](Databases.md).
+
+### 7. Small fixes (done 30 Nov 2026)
+
+- The README builder is saved in `Java8Samples/scripts/make_readme.py`. After you add a class, run `python3 scripts/make_readme.py` in the `Java8Samples` folder to rebuild the README tables.
+- InterviewQuestions.md and Questions.md now link to [SpringBootQuestions.md](SpringBootQuestions.md) and [Databases.md](Databases.md).
+- A short README in the top folder of the repo, so GitHub shows it on the front page.

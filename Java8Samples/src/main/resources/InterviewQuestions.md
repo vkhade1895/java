@@ -5,6 +5,8 @@
 - [Part 3: Spot the bug](#part-3-spot-the-bug): mistakes that were in this repo's code, now fixed (good practice)
 - [Part 4: Advanced topics and system design](#part-4-advanced-topics-and-system-design): short version of [Questions.md](Questions.md)
 - [JavaVersions.md](JavaVersions.md): what changed in Java 8, 11, 17, 21 and 25, with code
+- [SpringBootQuestions.md](SpringBootQuestions.md): Spring Boot questions, and a guide to the example app in `springboot`
+- [Databases.md](Databases.md): SQL queries and database concepts
 
 The code is in `Java8Samples/src/main/java/`:
 `oop`, `functional` (interfaces and lambdas), `modern` (newer Java features, from Java 10 to 21), `streams`, `arrays`, `strings`, `datastructures` (stack, queue, linked list, tree, LRU cache), `numbers`, `concurrency`, `exceptions`, `design` (SOLID and design patterns), `springboot` (a small Spring Boot web app) and `model` (shared records). [README.md](../../../README.md) lists every class with its keywords and the date it was first written.
